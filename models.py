@@ -1,0 +1,155 @@
+# Import Modules
+from datetime import datetime
+from app import db
+
+# User Model
+class User(db.Model):
+    "User model admin, manager, staff and regular user"
+
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.string(80), unique=True, nullable= False)
+    name = db.Column(db.String(100), nullable=False)
+    mobile = db.Column(db.String(15), unique=True, nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password = db.Column(db.String(256), nullable=False)
+    address = db.Column(db.Text, nullable=True)
+    pin_code = db.Column(db.String(6), nullable=False)
+    role = db.Column(db.String(20), nullable=False, default='user')
+    create_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    # Relationships with reservations
+    reservatons = db.relationship('Reservation', backref='user', lazy=True)
+
+    def __reper__(self):
+        return f'<User {self.username}>'
+    
+    def is_admin(self):
+        "Check if user is admin"
+        return self.role == 'admin'
+    
+    def is_manager(self):
+        "Check if user is manager"
+        return self.role == 'manager'
+    
+    def is_staff(self):
+        "Check if user is staff"
+        return self.role == 'staff'
+    
+class ParkingLot(db.Model):
+    "Parking lot model for parking lots"
+    id = db.Column(db.Integer, primary_key=True)
+    parking_lot_id = db.Column(db.String(20), unique=True, nullable=False) # User-freiendly ID
+    prime_loaction_name = db.Column(db.String(100), nullable=False)
+    address = db.Column(db.Text, nullable=False)
+    pin_code = db.Column(db.String(6), nullable=False)
+    price_per_hour = db.Column(db.Float, nullable=False)
+    maximum_number_of_spots = db.Column(db.Integer, nullable=False)
+    latitude = db.Column(db.Float, nullable=False)
+    longitude = db.Column(db.Float, nullable=False)
+    floors = db.Column(db.Integer, default=1, nullable=False)
+    create_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    # Relationships with parking spots
+    parking_spot = db.relationship("ParkingSpot", backref="parking_lot", lazy=True, cascade='all, delete-orphan')
+
+    def __repr__(self):
+        return f'<ParkingLot {self.prime_loaction_name}>'
+    
+    # Method for getting available parking spots
+    def get_available_spots(self):
+        return ParkingSlot.query.filter_by(lot_id=self.id, status='A').count()
+    
+    # Method for getting occupied parking spots
+    def get_occupied_spots(self):
+        return ParkingSlot.query.filter_by(lot_id=self.id, status='O').count()
+    
+    # Method for getting all spots on a given floor
+    def get_spots_on_floor(self, floor_number):
+        return ParkingSlot.query.filter_by(lot_id=self.id, floor=floor_number).all()
+    
+# ParkingSpot Model
+class ParkingSpot(db.Model):
+    "Parking spot model for parking spots in a parking lot"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    spot_number = db.Column(db.String(20), nullable=False)
+    lot_id = db.Column(db.Integer, db.ForeignKey('parking_lot.id'), nullable=False)
+    floor = db.Column(db.Integer, default=1, nullable=False)
+    status = db.Column(db.String(1), default='A', nullable=False)  # A for Available, O for Occupied
+    create_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    # Relationships with reservations
+    reservations = db.relationship('Reservation', backref='parking_spot', lazy=True)    
+    def __repr__(self):
+        return f'<ParkingSpot {self.spot_number} - {self.status}>'
+    
+    def is_available(self):
+        "Check if parking spot is available"
+        return self.status == 'A'
+    def get_current_reservation(self):
+        "Get current reservation for this parking spot"
+        return Reservation.query.filter_by(
+            parking_spot_id=self.id,
+            leaving_timestamp=None
+            ).first()
+
+# Reservation Model
+class Reservation(db.Model):
+    "Reservation model for parking spot reservations"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    booking_id = db.Column(db.String(20), unique=True, nullable=False)  # Unique booking ID
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    spot_id = db.Column(db.Integer, db.ForeignKey('parking_spot.id'), nullable=False)
+    parking_timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+    leaving_timestamp = db.Column(db.DateTime, nullable=True)  # Nullable if not yet left
+    parking_cost = db.Column(db.Float, nullable=True)  # Nullable until leaving
+    vehicle_number = db.Column(db.String(20), nullable=False)
+    vehicle_type = db.Column(db.String(20), default='car', nullable=False)  # e.g.,    
+    booking_date =db.Column(db.Date, nullable=False, default=datetime.utcnow().date())
+    booking_time = db.Column(db.Time, nullable=False, default=datetime.utcnow().time())
+    payment_status = db.Column(db.String(20), default='pending', nullable=False)  # e.g., pending, completed, cancelled
+    payment_method = db.Column(db.String(20), default='online', nullable=False)
+    create_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def __repr__(self):
+        return f'<Reservation {self.id} by User {self.user_id}>'
+    
+    def calculate_cost(self):
+        "Calculate parking cost based on duration and rate"
+        if not self.leaving_timestamp:
+            return None
+            
+        hours = (self.leaving_timestamp - self.parking_timestamp).total_seconds() / 3600
+        hours = max(1, int(hours) + (1 if hours % 1 > 0 else 0))
+        
+        lot = self.parking_spot.parking_lot
+        return hours * self.parking_spot.lot.price_per_hour
+    
+    def get_duration(self):
+        "Get duration of parking"
+        end_time = self.leaving_timestamp or datetime.utcnow()
+        duration = end_time - self.parking_timestamp
+        return duration
+    
+    def is_active(self):
+        "Check if reservation is still active"
+        return self.leaving_timestamp is None
+
+# Payment Model
+class Payment(db.Model):
+    "Payment model for parking reservations"
+    
+    id = db.Column(db.Integer, primary_key=True)
+    reservation_id = db.Column(db.Integer, db.ForeignKey('reservation.id'), nullable=False)
+    amount = db.Column(db.Float, nullable=False)
+    payment_method = db.Column(db.String(20), default='online', nullable=False)  # e.g., online, cash
+    status = db.Column(db.String(20), default='pending', nullable=False)  # e.g., pending, completed, failed
+    transaction_id = db.Column(db.String(50), unique=True, nullable=True)  # Unique transaction ID
+    create_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    reservation = db.relationship('Reservation', backref='payment', lazy=True)
+
+    def __repr__(self):
+        return f'<Payment {self.transaction_id} - ₹{self.amount}>'
+    
