@@ -7,7 +7,7 @@ class User(db.Model):
     "User model admin, manager, staff and regular user"
 
     id = db.Column(db.Integer, primary_key=True)
-    username = db.Column(db.string(80), unique=True, nullable= False)
+    username = db.Column(db.String(80), unique=True, nullable= False)
     name = db.Column(db.String(100), nullable=False)
     mobile = db.Column(db.String(15), unique=True, nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)

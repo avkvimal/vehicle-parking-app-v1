@@ -1,0 +1,332 @@
+# import modules
+from flask import render_template, request, redirect, url_for, flash
+from werkzeug.security import check_password_hash, generate_password_hash
+from datetime import datetime
+
+from app import app, db
+from models import User, ParkingLot, ParkingSpot, Reservation
+from utils import (allocate_parking_spot, release_parking_spot, get_dashboard_stats, get_user_dashboard_stats, create_parking_spots_for_lot, format_datetime)
+
+# Decorator required login
+def login_required(f):
+    """Decorator to require login"""
+    def decorated_function(*args, **kwargs):
+        if 'user_id' not in session:
+            flash('Please log in to access this page.', 'warning')
+            return redirect(url_for('login'))
+        return f(*args, **kwargs)
+    decorated_function.__name__ = f.__name__
+    return decorated_function
+
+# Decorator for admin access
+def admin_required(f):
+    """Decorator to require admin access"""
+    def decorated_function(*args, **kwargs):
+        if 'user_id' not in session:
+            flash('Please log in to access this page.', 'warning')
+            return redirect(url_for('login'))
+        
+        user = User.query.get(session['user_id'])
+        if not user or not user.is_admin():
+            flash('Admin access required.', 'danger')
+            return redirect(url_for('user_dashboard'))
+        return f(*args, **kwargs)
+    decorated_function.__name__ = f.__name__
+    return decorated_function
+
+@app.route('/')
+def index():
+    """Render the home page"""
+    total_lots = ParkingLot.query.count()
+    total_spots = ParkingSpot.query.count()
+    available_spots = ParkingSpot.query.filter_by(status='A').count()
+    
+    return render_template('index.html', 
+                           total_lots=total_lots,
+                           total_spots=total_spots,
+                           available_spots=available_spots)
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    """User login"""
+    if 'user_id' in session:
+        user = User.query.get(session['user_id'])
+        if user and user.is_admin():
+            return redirect(url_for('admin_dashboard'))
+        return redirect(url_for('user_dashboard'))
+    
+    form = LoginForm()
+    if form.validate_on_submit():
+        user = User.query.filter_by(username=form.username.data).first()
+        
+        if user and check_password_hash(user.password, form.password.data):
+            session['user_id'] = user.id
+            session['username'] = user.username
+            session['role'] = user.role
+
+            flash(f'Welcome back, {user.name}!', 'success')
+
+            if user.is_admin():
+                return redirect(url_for('admin_dashboard'))
+            return redirect(url_for('user_dashboard'))
+        else:
+            flash('Invalid username or password.', 'danger')
+    
+    return render_template('login.html', form=form)
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    """User registration"""
+    
+    if 'user_id' in session:
+        flash('You are already logged in.', 'warning')
+        return redirect(url_for('user_dashboard'))
+    
+    form = RegistrationForm()
+    if form.validate_on_submit():
+        existing_user = User.query.filter_by(username=form.username.data).first()
+        if existing_user:
+            flash('Username already exists. Please choose a different one.', 'danger')
+            return redirect(url_for('register'))
+        
+        new_user = User(
+            username=form.username.data,
+            password=generate_password_hash(form.password.data),
+            name=form.name.data,
+            mobile=form.mobile.data,
+            email=form.email.data,
+            address=form.address.data,
+            pin_code=form.pin_code.data,
+            role='user'  # Default role for new users
+        )
+        db.session.add(new_user)
+        db.session.commit()
+        
+        flash('Registration successful! You can now log in.', 'success')
+        return redirect(url_for('login'))
+    
+    return render_template('register_new.html', form=form)
+
+@app.route('/logout')
+def logout():
+    """User logout"""
+    session.clear()
+    flash('You have been logged out.', 'info')
+    return redirect(url_for('index'))
+
+# Admin Dashboard
+@app.route('/admin/dashboard')
+@admin_required
+def admin_dashboard():
+    """Render admin dashboard with statistics"""
+    stats = get_dashboard_stats()
+    recent_reservations = Reservation.query.order_by(Reservation.parking_timestamp.desc()).limit(10).all()
+
+    return render_template('admin_dashboard.html', stats=stats, recent_reservations=recent_reservations, format_dutetime=format_duretime)
+
+@app.route('/admin/lots')
+@admin_required
+def manage_lots():
+    """Render parking lots management page"""
+    lots = ParkingLot.query.all()
+    return render_template('manage_lots.html', lots=lots)
+
+@aap.route('/admin/lots/new', methods=['GET', 'POST'])
+@admin_required
+def new_lot():
+    """Create a new parking lot"""
+    form = ParkingLotForm()
+    if form.validate_on_submit():
+        lot = ParkingLot(
+            prime_location_name=form.prime_location_name.data,
+            address=form.address.data,
+            pin_code=form.pin_code.data,
+            price_per_hour=form.price_per_hour.data,
+            maximum_number_of_spots=form.maximum_number_of_spots.data,
+            latitude=form.latitude.data,
+            longitude=form.longitude.data,
+            num_floors=form.num_floors.data
+        )
+
+        db.session.add(lot)
+        db.session.commit()
+
+        # Create parking spots for the new lot
+        create_parking_spots_for_lot(lot.id, lot.maximum_number_of_spots)
+        flash('New parking lot created successfully!', 'success')
+        return redirect(url_for('manage_lots'))
+    return render_template('new_lot.html', form=form, lots=ParkingLot.query.all())
+
+@app.route('/admin/lots/<int:lot_id>/edit', methods=['GET', 'POST'])
+@admin_required
+def edit_lot(lot_id):
+    """Edit an existing parking lot"""
+    lot = ParkingLot.query.get_or_404(lot_id)
+    form = ParkingLotForm(obj=lot)
+    
+    if form.validate_on_submit():
+        orginal_spots = lot.maximum_number_of_spots
+
+        lot.prime_location_name = form.prime_location_name.data
+        lot.address = form.address.data
+        lot.pin_code = form.pin_code.data
+        lot.price_per_hour = form.price_per_hour.data
+        lot.maximum_number_of_spots = form.maximum_number_of_spots.data
+        lot.latitude = form.latitude.data
+        lot.longitude = form.longitude.data
+        lot.num_floors = form.num_floors.data
+
+        # Handle changes in number of spots
+        if lot.maximum_number_of_spots > orginal_spots:
+            # Add new spots
+            for i in range(orginal_spots + 1, form.maximum_number_of_spots.data + 1):
+                spot = ParkingSpot(
+                    lot_id=lot.id,
+                    spot_number=f"{lot.prime_location_name[:3].upper()}-{i:03d}",
+                    status='A',  # Set status to available
+                )
+                db.session.add(spot)
+        elif lot.maximum_number_of_spots < orginal_spots:
+            # Remove excess spots (only if they're available)
+            spots_to_remove = ParkingSpot.query.filter(
+                ParkingSpot.lot_id == lot.id,
+                ParkingSpot.status == 'A'
+            ).order_by(ParkingSpot.id.desc()).limit(orginal_spots - form.maximum_number_of_spots.data).all()
+
+            for spot in spots_to_remove:
+                db.session.delete(spot)
+        db.session.commit()
+        flash('Parking lot updated successfully!', 'success')
+        return redirect(url_for('manage_lots'))
+    
+    return render_template('manage_lots.html', form=form, lots=ParkingLot.query.all(), editing=lot)
+
+@app.route('/admin/lots/<int:lot_id>/delete', methods=['POST'])
+@admin_required
+def delete_lot(lot_id):
+    """Delete a parking lot"""
+    lot = ParkingLot.query.get_or_404(lot_id)
+    
+    # Check if all spots are available before deleting
+    occupied_spots = ParkingSpot.query.filter_by(lot_id=lot.id, status='O').count()
+    if occupied_spots > 0:
+        flash('Cannot delete lot with occupied spots.', 'danger')
+        return redirect(url_for('manage_lots'))
+    
+    db.session.delete(lot)
+    db.session.commit()
+    flash('Parking lot deleted successfully!', 'success')
+    return redirect(url_for('manage_lots'))
+
+@app.route('/admin/spots')
+@admin_required
+def parking_spots():
+    """Render parking spots management page"""
+    spots = ParkingSpot.query.all()
+    return render_template('parking_spots.html', lots=lots)
+
+@app.route('/admin/users')
+@admin_required
+def admin_users():
+    """Render user management page"""
+    users = User.query.filter_by(role='user').all()
+    return render_template('admin_dashboard.html', users=users, view='users')
+
+# User Dashboard
+@app.route('/user/dashboard')
+@login_required
+def user_dashboard():
+    """Render user dashboard"""
+    user = User.query.get(session['user_id'])
+    if user.is_admin():
+        return redirect(url_for('admin_dashboard'))
+    stats = get_user_dashboard_stats(user.id)
+    recent_reservations = Reservation.query.filter_by(user_id=user.id).order_by(Reservation.parking_timestamp.desc()).limit(5).all
+    active_reservations = Reservation.query.filter_by(user_id=user.id, leaving_timestamp=None).first()
+
+    return render_template('user_dashboard.html', user=user, stats=stats, recent_reservations=recent_reservations, active_reservations=active_reservations, format_duration=format_duration)
+
+@app.route('/user/booking', methods=['GET', 'POST'])
+@login_required
+def book_parking():
+    """Book a parking spot"""
+    user = User.query.get(session['user_id'])
+    if user.is_admin():
+        return redirect(url_for('admin_dashboard'))
+    
+    # Check if user has an active reservation
+    active_reservation = Reservation.query.filter_by(user_id=user.id, leaving_timestamp=None).first()
+
+    form = BookParkingForm()
+    if form.validate_on_submit():
+        # Allocate a parking spot
+        spot = allocate_parking_spot(form.lot_id.data)
+        if not spot:
+            flash('No available parking spots in the selected lot.', 'danger')
+            return redirect(url_for('book_parking'))
+        
+        # Create a new reservation
+        reservation = Reservation(
+            user_id=user.id,
+            spot_id=spot.id,
+            vehicle_number=form.vehicle_number.data.upper()
+        )
+
+        db.session.add(reservation)
+        db.session.commit()
+
+        flash(f'Parking spot {spot.spot_number} booked successfully!', 'success')
+        return redirect(url_for('user_dashboard'))
+    
+    # Get lots with available spots for the display
+    lots = ParkingLot.query.all()
+    available_lots = [lot for lot in lots if lot.get_available_spots() > 0]
+
+    return render_template('book_parking.html', user=user, booking_form=form, active_reservation=active_reservation, lots=available_lots)
+
+@app.route('/user/release/<int:reservation_id>')
+@login_required
+def release_parking(reservation_id):
+    """Release a booked parking spot"""
+    user = User.query.get(session['user_id'])
+    reservation = Reservation.query.get_or_404(reservation_id)
+
+    # Check if the reservation belongs to the user
+    if reservation.user_id != user.id:
+        flash('You can only release your own reservations.', 'danger')
+        return redirect(url_for('user_dashboard'))
+    
+    # Release the parking spot
+    if reservation.leaving_timestamp:
+        flash('This reservation has already been released.', 'info')
+        return redirect(url_for('user_dashboard'))
+    
+    updated_reservation, error = release_parking_spot(reservation.spot_id)
+
+    if error:
+        flash(error, 'danger')
+    else:
+        flash(f'Parking released successfully! Total cost: ₹{updated_reservation.parking_cost:.2f}', 'success')
+    
+    return redirect(url_for('user_dashboard'))
+
+# User Profile
+@app.route('/user/profile')
+@login_required
+def user_profile():
+    """Render user profile page"""
+    user = User.query.get(session['user_id'])
+    all_reservations = Reservation.query.filter_by(user_id=user.id).order_by(Reservation.parking_timestamp.desc()).all()
+    return render_template('user_profile.html', user=user, reservations=all_reservations, format_duration=format_duration)
+
+# Error handling
+@app.errorhandler(404)
+def page_not_found(error):
+    """Handle 404 errors"""
+    return render_template('base.html', error='Page not found'), 404
+
+@app.errorhandler(500)
+def internal_error(error):
+    """Handle 500 errors"""
+    db.session.rollback()
+    return render_template('base.html', error_message='Internal server error'), 500

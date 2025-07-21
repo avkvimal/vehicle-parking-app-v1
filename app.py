@@ -69,7 +69,7 @@ def create_admin_user():
 def create_sample_parking_lots():
     "Create  sample parking lots if none exist"
     from models import ParkingLot
-    from utils import create_parking_spot_for_lot
+    from utils import create_parking_spot_for_lot, create_parking_spots_for_lot
     if ParkingLot.query.count() == 0:
         sample_lots = [
             {
@@ -167,5 +167,5 @@ with app.app_context():
 # Import routes after app initilization
 import routes
 
-if __name == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=Ture)
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000, debug=    app.run(host='0.0.0.0', port=5000, debug=True))
