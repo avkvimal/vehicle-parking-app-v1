@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard-Thānundi{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2> <i class="fas fa-tachometer-alt"></i> Admin Dashboard</h2>
+    <div>
+        <a herf="{{ url_for('new_lot') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> New Parking Lot
+        </a>
+    </div>
+</div>
+
+<!-- Stats Chards -->
+<div class="row mb-4">
+    <div class="col-md-2">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="display-6 text-primary mb-2">
+                    <i class="fas fa-bulding"></i>
+                </div>
+                <h4>{{ stats.total_lots }}</h4>
+                <p class="text-muted mb-0">Parking Lots</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="row md-2">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="display-6 text-success mb-2">
+                    <i class="fas fa-square-parking"></i>
+                </div>
+                <h4>{{ stats.total_spots }}</h4>
+                <p class="text-muted mb-0">Total Parking Spots</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-2">
+        <div class="card-text-center">
+            <div class="card-body">
+                <div class="display-6 text-warning mb-2">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <h4>{{ stats.available_spots }}</h4>
+                <p class="text-muted mb-0">Available</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-2">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="display-6 text-warning mb-2">
+                    <i class="fas fa-times-circle"></i>
+                </div>
+                <h4>{{ stats.occupied_spots }}</h4>
+                <p class="text-muted mb-0">Occupied</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-2">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="display-6 text-secondary mb-2">
+                    <i class="fas fa-users"></i>
+                </div>
+                <h4>{{ stats.total_users }}</h4>
+                <p class="text-muted mb-0">Registered Users</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-2">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="display-6 text-danger mb-2">
+                    <i class="fas fa-car"></i>
+                </div>
+                <h4>{{ stats.active_reservations }}</h4>
+                <p class="text-muted mb-0">Active Reservations</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row-->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-chart-bar"></i> Occupancy Rate</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="occupancyChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Reservations -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-history"></i> Recent Reservations</h5>
+            </div>
+            <div class="card-body">
+                {% if recent_reservations %}
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>User</th>
+                                <th>Parking Spots</th>
+                                <th>Vehicle Number</th>
+                                <th>Start Time</th>
+                                <th>Duration</th>
+                                <th>Status</th>
+                                <th>Cost</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for reservation in recent_reservations %}
+                                <tr>
+                                    <td>{{ reservation.user.username }}</td>
+                                    <td>
+                                        <span class="badge bg-info">
+                                            {{ reservation.parking_spot.spot_number }}
+                                        </span>
+                                        <br>
+                                        <small class="text-muted">
+                                            {{ reservation.parking_spot.parking_lot.prime_location_name }}
+                                        </small>
+                                    </td>
+                                    <td>{{ reservation.vehicle_number }}</td>
+                                    <td>{{ reservation.start_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                                    <td>{{ format_duration(reservation.duration) }}</td>
+                                    <td>
+                                        {% if reservation.is_active() %}
+                                            <span class="badge bg-success">Active</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">Completed</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if reservation.parking_cost %}
+                                            ₹{{ ".2f"|format(reservation.parking_cost) }}
+                                        {% else %}
+                                            <span class="text-muted">N/A</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No recent reservations found.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if view == 'users' %}
+<!-- Users Section-->
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-users"></i> Registered Users</h5>
+            </div>
+            <div class="card-body">
+                {% if users %}
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Username</th>
+                                    <th>Email</th>
+                                    <th>Registration Date</th>
+                                    <th>Active Reservations</th>
+                                    <th>Total Reservations</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for user in users %}
+                                    <tr>
+                                        <td>{{ user.username }}</td>
+                                        <td>{{ user.email }}</td>
+                                        <td>{{ user.created_at.strftime('%Y-%m-%d') }}</td>
+                                        <td>{{ user.reservations|selectattr('leaving_timestamp' ,'none')|list|length }}</td>
+                                        <td>{{ user.reservations|length }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No users registration yet.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock % }
+
+{% block scripts %}
+<script>
+// Spots Status Chart
+const spotsCtx = document.getElementById('spotsChart').getContext('2d');
+new Chart(spotsCtx, {
+    type: 'doughnut',
+    data: {
+        labels: ['Available', 'Occupied'],
+        datasets: [{
+            data: [{{ stats.available_spots }}, {{ stats.occupied_spots }}],
+            backgroundColor: ['#198754', '#ffc107'],
+            borderWidth: 0
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+               position: 'bottom',
+            }
+        }
+    }
+
+});
+
+// Occupancy Rate Chart
+const occupancyCtx = document.getElementById('occupancyChart').getContext('2d);
+const occupancyRate = {{ stats.total_spots>0 and (stats.occupied_spots / stats.total_spots * 100) or 0 }};
+new Chart(occupancyCtx, {
+    type: 'bar',
+    data: {
+        labels: ['Occupancy Rate'],
+        datasets: [{
+            label: 'Occupancy Rate',
+            data: [occupancyRate],
+            backgroundColor: occupancyRate > 80 ? '#dc3545' : occupancyRate > 60 ? '#ffc107' : '#198754',
+            borderWidth: 0
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true,
+                max : 100,
+                ticks: {
+                    callback: function(value) {
+                        return value + '%';
+                    }
+                }
+            }
+        },
+        plugins: {
+            legend: {
+                display: false
+            }
+        }
+    }
+});
+</script>
+{% endblock %}
