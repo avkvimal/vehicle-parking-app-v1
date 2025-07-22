@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Login - ParkEase{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow">
+            <div class="card-body p-5">
+                <!-- Header -->
+                <div class="text-center mb-4">
+                    <div class="display-4 text-primary mb-3">
+                        <i class="fas fa-sign-in-alt"></i>
+                    </div>
+                    <h2>Welcome Back</h2>
+                    <p class="text-muted">Sign in to your ParkEase account</p>
+                </div>
+
+                <!-- Login Form -->
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-3">
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text">
+                                <i class="fas fa-user"></i>
+                            </span>
+                            {{ form.username(class="form-control" + (" is-invalid" if form.username.errors else ""), placeholder="Enter your username") }}
+                        </div>
+                        {% if form.username.errors %}
+                            <div class="text-danger small mt-1">
+                                {% for error in form.username.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-4">
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text">
+                                <i class="fas fa-lock"></i>
+                            </span>
+                            {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""), placeholder="Enter your password") }}
+                        </div>
+                        {% if form.password.errors %}
+                            <div class="text-danger small mt-1">
+                                {% for error in form.password.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-grid mb-3">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="fas fa-sign-in-alt me-2"></i>Sign In
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Divider -->
+                <hr class="my-4">
+
+                <!-- Register Link -->
+                <div class="text-center">
+                    <p class="mb-2">Don't have an account?</p>
+                    <a href="{{ url_for('register') }}" class="btn btn-outline-primary">
+                        <i class="fas fa-user-plus me-2"></i>Create Account
+                    </a>
+                </div>
+
+                <!-- Demo Account Info -->
+                <div class="mt-4">
+                    <div class="alert alert-info">
+                        <h6 class="alert-heading">
+                            <i class="fas fa-info-circle"></i> Demo Account
+                        </h6>
+                        <p class="mb-1"><strong>Admin Login:</strong></p>
+                        <p class="mb-1">Username: <code>admin</code></p>
+                        <p class="mb-0">Password: <code>admin123</code></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Features Section -->
+<div class="row mt-5">
+    <div class="col-md-4 text-center mb-4">
+        <div class="display-6 text-primary mb-3">
+            <i class="fas fa-clock"></i>
+        </div>
+        <h5>Real-time Updates</h5>
+        <p class="text-muted">Get instant updates on parking availability and session status.</p>
+    </div>
+    
+    <div class="col-md-4 text-center mb-4">
+        <div class="display-6 text-success mb-3">
+            <i class="fas fa-shield-alt"></i>
+        </div>
+        <h5>Secure & Safe</h5>
+        <p class="text-muted">Your data and payments are protected with advanced security.</p>
+    </div>
+    
+    <div class="col-md-4 text-center mb-4">
+        <div class="display-6 text-info mb-3">
+            <i class="fas fa-mobile-alt"></i>
+        </div>
+        <h5>Easy to Use</h5>
+        <p class="text-muted">Simple interface designed for quick parking bookings and management.</p>
+    </div>
+</div>
+{% endblock %}

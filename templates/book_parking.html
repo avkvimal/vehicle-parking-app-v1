@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block title %}Book Parking - ParkEase{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-plus-circle text-primary"></i> Book a Parking Spot</h2>
+    <a href="{{ url_for('user_dashboard') }}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left"></i> Back to Dashboard
+    </a>
+</div>
+
+{% if active_reservation %}
+<div class="alert alert-warning">
+    <h5><i class="fas fa-info-circle"></i> Active Reservation</h5>
+    <p class="mb-0">You already have an active parking reservation. Please release your current spot before booking a new one.</p>
+    <hr>
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <strong>Spot:</strong> {{ active_reservation.parking_spot.spot_number }} 
+            at {{ active_reservation.parking_spot.parking_lot.prime_location_name }}
+        </div>
+        <a href="{{ url_for('release_parking', reservation_id=active_reservation.id) }}" 
+           class="btn btn-warning btn-sm"
+           onclick="return confirm('Are you sure you want to release this parking spot?')">
+            <i class="fas fa-sign-out-alt"></i> Release Spot
+        </a>
+    </div>
+</div>
+{% else %}
+
+<!-- Booking Form -->
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-car"></i> Select Parking Location</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {{ booking_form.hidden_tag() }}
+                    
+                    <!-- Available Parking Lots -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">Available Parking Lots</label>
+                        {% if booking_form.lot_id.choices %}
+                            <div class="row g-3">
+                                {% for lot_id, lot_info in booking_form.lot_id.choices %}
+                                    {% set lot = lots[loop.index0] if lots else none %}
+                                    <div class="col-md-6">
+                                        <div class="card parking-lot-card" 
+                                             onclick="selectLot({{ lot_id }})">
+                                            <div class="card-body">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="radio" 
+                                                           name="lot_id" value="{{ lot_id }}" id="lot_{{ lot_id }}">
+                                                    <label class="form-check-label w-100" for="lot_{{ lot_id }}">
+                                                        <div class="d-flex justify-content-between align-items-start">
+                                                            <div>
+                                                                <h6 class="mb-1">{{ lot_info.split(' - ')[0] }}</h6>
+                                                                <small class="text-muted">
+                                                                    {{ lot_info.split('(')[1].split(')')[0] if '(' in lot_info else 'No info' }}
+                                                                </small>
+                                                            </div>
+                                                            <div class="text-end">
+                                                                <div class="badge bg-success">
+                                                                    {{ lot_info.split('₹')[1].split('/')[0] if '₹' in lot_info else '0' }}₹/hr
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="alert alert-info">
+                                <i class="fas fa-info-circle"></i> No parking lots with available spots at the moment.
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Vehicle Information -->
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                {{ booking_form.vehicle_number.label(class="form-label fw-bold") }}
+                                {{ booking_form.vehicle_number(class="form-control", placeholder="e.g., KA01AB1234") }}
+                                {% if booking_form.vehicle_number.errors %}
+                                    <div class="invalid-feedback d-block">
+                                        {% for error in booking_form.vehicle_number.errors %}
+                                            {{ error }}
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="d-flex gap-2">
+                        {% if booking_form.lot_id.choices %}
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-car"></i> Book Parking Spot
+                            </button>
+                        {% endif %}
+                        <a href="{{ url_for('user_dashboard') }}" class="btn btn-outline-secondary">
+                            <i class="fas fa-times"></i> Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-info-circle"></i> Booking Information</h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <small class="text-muted d-block mb-1">How it works:</small>
+                    <ol class="small">
+                        <li>Select an available parking lot</li>
+                        <li>Enter your vehicle number</li>
+                        <li>System will automatically assign a spot</li>
+                        <li>Start parking immediately</li>
+                    </ol>
+                </div>
+                
+                <div class="mb-3">
+                    <small class="text-muted d-block mb-1">Pricing:</small>
+                    <ul class="small">
+                        <li>Pay only for actual usage</li>
+                        <li>Hourly rates vary by location</li>
+                        <li>Minimum 1 hour billing</li>
+                    </ul>
+                </div>
+                
+                <div class="alert alert-info small">
+                    <i class="fas fa-lightbulb"></i> 
+                    <strong>Tip:</strong> Choose locations closer to your destination for convenience.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endif %}
+
+<script>
+function selectLot(lotId) {
+    // Select the radio button
+    document.querySelector(`input[value="${lotId}"]`).checked = true;
+    
+    // Update visual selection
+    document.querySelectorAll('.parking-lot-card').forEach(card => {
+        card.classList.remove('border-primary');
+    });
+    document.querySelector(`#lot_${lotId}`).closest('.parking-lot-card').classList.add('border-primary');
+}
+
+// Add styling for parking lot cards
+document.addEventListener('DOMContentLoaded', function() {
+    const style = document.createElement('style');
+    style.textContent = `
+        .parking-lot-card {
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+        }
+        .parking-lot-card:hover {
+            border-color: var(--bs-primary);
+            transform: translateY(-2px);
+        }
+        .parking-lot-card.border-primary {
+            border-color: var(--bs-primary) !important;
+        }
+    `;
+    document.head.appendChild(style);
+});
+</script>
+{% endblock %}

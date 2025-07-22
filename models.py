@@ -57,15 +57,15 @@ class ParkingLot(db.Model):
     
     # Method for getting available parking spots
     def get_available_spots(self):
-        return ParkingSlot.query.filter_by(lot_id=self.id, status='A').count()
+        return ParkingSpot.query.filter_by(lot_id=self.id, status='A').count()
     
     # Method for getting occupied parking spots
     def get_occupied_spots(self):
-        return ParkingSlot.query.filter_by(lot_id=self.id, status='O').count()
+        return ParkingSpot.query.filter_by(lot_id=self.id, status='O').count()
     
     # Method for getting all spots on a given floor
     def get_spots_on_floor(self, floor_number):
-        return ParkingSlot.query.filter_by(lot_id=self.id, floor=floor_number).all()
+        return ParkingSpot.query.filter_by(lot_id=self.id, floor=floor_number).all()
     
 # ParkingSpot Model
 class ParkingSpot(db.Model):
