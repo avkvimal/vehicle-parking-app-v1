@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}My Profile - Vehicle Parking App{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-user"></i> Profile Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-3">
+                    <div class="avatar-circle">
+                        <i class="fas fa-user fa-3x"></i>
+                    </div>
+                    <h4 class="mt-3">{{ user.username }}</h4>
+                    <p class="text-muted">{{ user.email }}</p>
+                </div>
+                
+                <hr>
+                
+                <div class="row text-center">
+                    <div class="col-6">
+                        <h5>{{ reservations|length }}</h5>
+                        <small class="text-muted">Total Bookings</small>
+                    </div>
+                    <div class="col-6">
+                        <h5>{{ reservations|selectattr('leaving_timestamp', 'none')|list|length }}</h5>
+                        <small class="text-muted">Active</small>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <p class="mb-1"><strong>Member Since:</strong></p>
+                <p class="text-muted">{{ user.created_at.strftime('%B %d, %Y') }}</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-history"></i> Parking History</h5>
+            </div>
+            <div class="card-body">
+                {% if reservations %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Parking Spot</th>
+                                    <th>Location</th>
+                                    <th>Vehicle</th>
+                                    <th>Date & Time</th>
+                                    <th>Duration</th>
+                                    <th>Cost</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for reservation in reservations %}
+                                <tr class="{{ 'table-success' if reservation.is_active() else '' }}">
+                                    <td>
+                                        <span class="badge bg-info">{{ reservation.parking_spot.spot_number }}</span>
+                                    </td>
+                                    <td>
+                                        <strong>{{ reservation.parking_spot.parking_lot.prime_location_name }}</strong>
+                                        <br>
+                                        <small class="text-muted">{{ reservation.parking_spot.parking_lot.address }}</small>
+                                    </td>
+                                    <td>{{ reservation.vehicle_number }}</td>
+                                    <td>
+                                        <strong>In:</strong> {{ reservation.parking_timestamp.strftime('%m/%d/%Y %H:%M') }}
+                                        {% if reservation.leaving_timestamp %}
+                                            <br>
+                                            <strong>Out:</strong> {{ reservation.leaving_timestamp.strftime('%m/%d/%Y %H:%M') }}
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ format_duration(reservation.get_duration()) }}</td>
+                                    <td>
+                                        {% if reservation.parking_cost %}
+                                            <strong>₹{{ "%.2f"|format(reservation.parking_cost) }}</strong>
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if reservation.is_active() %}
+                                            <span class="badge bg-success">
+                                                <i class="fas fa-car"></i> Active
+                                            </span>
+                                            <br>
+                                            <a href="{{ url_for('release_parking', reservation_id=reservation.id) }}" 
+                                               class="btn btn-warning btn-sm mt-1"
+                                               onclick="return confirm('Are you sure you want to release this parking spot?')">
+                                                Release
+                                            </a>
+                                        {% else %}
+                                            <span class="badge bg-secondary">
+                                                <i class="fas fa-check"></i> Completed
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Summary -->
+                    <div class="row mt-4">
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h5>Total Spent</h5>
+                                    <h3 class="text-primary">
+                                        ₹{{ "%.2f"|format(reservations|selectattr('parking_cost')|map(attribute='parking_cost')|sum) }}
+                                    </h3>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h5>Average Session</h5>
+                                    <h3 class="text-info">
+                                        {% set completed = reservations|selectattr('leaving_timestamp')|list %}
+                                        {% if completed %}
+                                            {% set total_duration = completed|map('get_duration')|map(attribute='total_seconds')|sum %}
+                                            {% set avg_seconds = total_duration / completed|length %}
+                                            {% set avg_hours = (avg_seconds / 3600)|round(1) %}
+                                            {{ avg_hours }}h
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </h3>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-history fa-3x text-muted mb-3"></i>
+                        <h4>No Parking History</h4>
+                        <p class="text-muted">You haven't made any parking reservations yet.</p>
+                        <a href="{{ url_for('book_parking') }}" class="btn btn-primary">
+                            <i class="fas fa-plus"></i> Book Your First Spot
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

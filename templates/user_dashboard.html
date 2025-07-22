@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - ParkEase{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2><i class="fas fa-tachometer-alt text-primary"></i> Welcome, {{ user.username }}!</h2>
+        <p class="text-muted mb-0">Manage your parking sessions and view your activity</p>
+    </div>
+    <div>
+        {% if not active_reservation %}
+            <a href="{{ url_for('book_parking') }}" class="btn btn-success btn-lg">
+                <i class="fas fa-plus"></i> Book Parking
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Active Reservation Card -->
+{% if active_reservation %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card border-success">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-car"></i> Current Parking Session
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="mb-2">
+                                    <small class="text-muted d-block">Parking Spot</small>
+                                    <strong class="h5">{{ active_reservation.parking_spot.spot_number }}</strong>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-2">
+                                    <small class="text-muted d-block">Location</small>
+                                    <strong>{{ active_reservation.parking_spot.parking_lot.prime_location_name }}</strong>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-2">
+                                    <small class="text-muted d-block">Vehicle</small>
+                                    <strong>{{ active_reservation.vehicle_number }}</strong>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="mb-2">
+                                    <small class="text-muted d-block">Duration</small>
+                                    <strong class="text-warning">{{ format_duration(active_reservation.get_duration()) }}</strong>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-2">
+                                    <small class="text-muted d-block">Started</small>
+                                    <strong>{{ active_reservation.parking_timestamp.strftime('%I:%M %p') }}</strong>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-2">
+                                    <small class="text-muted d-block">Rate</small>
+                                    <strong>₹{{ active_reservation.parking_spot.parking_lot.price_per_hour }}/hr</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 text-end">
+                        <a href="{{ url_for('release_parking', reservation_id=active_reservation.id) }}" 
+                           class="btn btn-warning btn-lg"
+                           onclick="return confirm('Are you sure you want to release this parking spot?')">
+                            <i class="fas fa-sign-out-alt"></i> Release Parking
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Stats Cards -->
+<div class="row mb-4">
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card text-center h-100 stat-card">
+            <div class="card-body">
+                <div class="display-4 text-primary mb-3">
+                    <i class="fas fa-history"></i>
+                </div>
+                <h3 class="mb-1">{{ stats.total_reservations }}</h3>
+                <p class="text-muted mb-0">Total Bookings</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card text-center h-100 stat-card">
+            <div class="card-body">
+                <div class="display-4 text-success mb-3">
+                    <i class="fas fa-car"></i>
+                </div>
+                <h3 class="mb-1">{{ stats.active_reservations }}</h3>
+                <p class="text-muted mb-0">Active Sessions</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card text-center h-100 stat-card">
+            <div class="card-body">
+                <div class="display-4 text-info mb-3">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <h3 class="mb-1">{{ stats.completed_reservations }}</h3>
+                <p class="text-muted mb-0">Completed</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card text-center h-100 stat-card">
+            <div class="card-body">
+                <div class="display-4 text-warning mb-3">
+                    <i class="fas fa-rupee-sign"></i>
+                </div>
+                <h3 class="mb-1">₹{{ "%.0f"|format(stats.total_spent) }}</h3>
+                <p class="text-muted mb-0">Total Spent</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Main Content Area -->
+<div class="row">
+    <div class="col-lg-8">
+        <!-- Recent Activity -->
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-clock"></i> Recent Activity</h5>
+                <a href="{{ url_for('user_profile') }}" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-eye"></i> View All
+                </a>
+            </div>
+            <div class="card-body">
+                {% if recent_reservations %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Location</th>
+                                    <th>Spot</th>
+                                    <th>Vehicle</th>
+                                    <th>Duration</th>
+                                    <th>Cost</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for reservation in recent_reservations %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ reservation.parking_spot.parking_lot.prime_location_name }}</strong>
+                                        <br>
+                                        <small class="text-muted">{{ reservation.parking_timestamp.strftime('%b %d, %Y') }}</small>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-secondary">{{ reservation.parking_spot.spot_number }}</span>
+                                    </td>
+                                    <td>{{ reservation.vehicle_number }}</td>
+                                    <td>
+                                        {% if reservation.is_active() %}
+                                            <span class="text-warning">{{ format_duration(reservation.get_duration()) }}</span>
+                                        {% else %}
+                                            {{ format_duration(reservation.get_duration()) }}
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if reservation.parking_cost %}
+                                            ₹{{ "%.2f"|format(reservation.parking_cost) }}
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if reservation.is_active() %}
+                                            <span class="badge bg-success">Active</span>
+                                        {% else %}
+                                            <span class="badge bg-info">Completed</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <div class="display-6 text-muted mb-3">
+                            <i class="fas fa-history"></i>
+                        </div>
+                        <h5 class="text-muted">No parking history yet</h5>
+                        <p class="text-muted">Book your first parking spot to see activity here.</p>
+                        <a href="{{ url_for('book_parking') }}" class="btn btn-primary">
+                            <i class="fas fa-plus"></i> Book Parking Now
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <!-- Quick Actions -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-bolt"></i> Quick Actions</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    {% if not active_reservation %}
+                        <a href="{{ url_for('book_parking') }}" class="btn btn-success">
+                            <i class="fas fa-plus"></i> Book New Parking
+                        </a>
+                    {% endif %}
+                    <a href="{{ url_for('user_profile') }}" class="btn btn-outline-primary">
+                        <i class="fas fa-user"></i> View Profile
+                    </a>
+                    {% if active_reservation %}
+                        <a href="{{ url_for('release_parking', reservation_id=active_reservation.id) }}" 
+                           class="btn btn-outline-warning"
+                           onclick="return confirm('Are you sure you want to release this parking spot?')">
+                            <i class="fas fa-sign-out-alt"></i> Release Current Spot
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Parking Tips -->
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0"><i class="fas fa-lightbulb"></i> Parking Tips</h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <div class="d-flex">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-clock text-primary"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h6 class="mb-1">Save Money</h6>
+                            <small class="text-muted">Book spots in advance for better rates and availability.</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <div class="d-flex">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-map-marker-alt text-success"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h6 class="mb-1">Choose Wisely</h6>
+                            <small class="text-muted">Select locations close to your destination to save walking time.</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mb-0">
+                    <div class="d-flex">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-mobile-alt text-info"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h6 class="mb-1">Stay Updated</h6>
+                            <small class="text-muted">Check your dashboard regularly to track parking duration and costs.</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.stat-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+}
+
+.table tbody tr {
+    transition: background-color 0.2s ease;
+}
+
+.table tbody tr:hover {
+    background-color: rgba(0,123,255,0.1);
+}
+
+.card {
+    transition: box-shadow 0.2s ease;
+}
+
+.card:hover {
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+</style>
+{% endblock %}

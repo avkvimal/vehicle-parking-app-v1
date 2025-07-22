@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Welcome - Vehicle Parking App{% endblock %}
+
+{% block content %}
+<div class="hero-section text-center py-5 mb-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <h1 class="display-4 mb-3">
+                    <i class="fas fa-car text-primary"></i> Welcome to ParkEase
+                </h1>
+                <p class="lead text-muted mb-4">
+                    Smart parking management system for modern cities. Find, book, and manage parking spots with ease.
+                </p>
+                
+                {% if not session.user_id %}
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                        <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg me-md-2">
+                            <i class="fas fa-user-plus"></i> Get Started
+                        </a>
+                        <a href="{{ url_for('login') }}" class="btn btn-outline-secondary btn-lg">
+                            <i class="fas fa-sign-in-alt"></i> Login
+                        </a>
+                    </div>
+                {% else %}
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                        {% if session.role == 'admin' %}
+                            <a href="{{ url_for('admin_dashboard') }}" class="btn btn-primary btn-lg">
+                                <i class="fas fa-tachometer-alt"></i> Admin Dashboard
+                            </a>
+                        {% else %}
+                            <a href="{{ url_for('user_dashboard') }}" class="btn btn-primary btn-lg me-md-2">
+                                <i class="fas fa-tachometer-alt"></i> My Dashboard
+                            </a>
+                            <a href="{{ url_for('book_parking') }}" class="btn btn-success btn-lg">
+                                <i class="fas fa-plus"></i> Book Parking
+                            </a>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-5">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <div class="display-4 text-primary mb-3">
+                    <i class="fas fa-building"></i>
+                </div>
+                <h3>{{ total_lots }}</h3>
+                <p class="text-muted">Parking Lots</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <div class="display-4 text-info mb-3">
+                    <i class="fas fa-square-parking"></i>
+                </div>
+                <h3>{{ total_spots }}</h3>
+                <p class="text-muted">Total Spots</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <div class="display-4 text-success mb-3">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <h3>{{ available_spots }}</h3>
+                <p class="text-muted">Available Spots</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Features Section -->
+<div class="row">
+    <div class="col-12">
+        <h2 class="text-center mb-4">Why Choose ParkEase?</h2>
+    </div>
+    
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <div class="display-6 text-primary mb-3">
+                    <i class="fas fa-clock"></i>
+                </div>
+                <h5 class="card-title">Real-time Availability</h5>
+                <p class="card-text text-muted">
+                    Check real-time parking spot availability and book instantly.
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <div class="display-6 text-success mb-3">
+                    <i class="fas fa-mobile-alt"></i>
+                </div>
+                <h5 class="card-title">Easy Booking</h5>
+                <p class="card-text text-muted">
+                    Simple and intuitive booking process with automatic spot allocation.
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <div class="display-6 text-info mb-3">
+                    <i class="fas fa-chart-bar"></i>
+                </div>
+                <h5 class="card-title">Smart Analytics</h5>
+                <p class="card-text text-muted">
+                    Track your parking history and costs with detailed analytics.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if not session.user_id %}
+<!-- Call to Action -->
+<div class="text-center mt-5">
+    <div class="card bg-primary">
+        <div class="card-body py-5">
+            <h3 class="text-white mb-3">Ready to get started?</h3>
+            <p class="text-white-50 mb-4">Join thousands of users who trust ParkEase for their parking needs.</p>
+            <a href="{{ url_for('register') }}" class="btn btn-light btn-lg">
+                <i class="fas fa-user-plus"></i> Sign Up Now
+            </a>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
