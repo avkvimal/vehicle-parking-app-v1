@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}Parking Spots - Vehicle Parking App{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="fas fa-square-parking"></i> Parking Spots Overview</h2>
+</div>
+
+{% for lot in lots %}
+<div class="card mb-4">
+    <div class="card-header">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h5 class="mb-0">{{ lot.prime_location_name }}</h5>
+                <small class="text-muted">{{ lot.address }}</small>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-success">{{ lot.get_available_spots_count() }} Available</span>
+                <span class="badge bg-warning">{{ lot.get_occupied_spots_count() }} Occupied</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="card-body">
+        {% if lot.parking_spots %}
+            <div class="row">
+                {% for spot in lot.parking_spots %}
+                <div class="col-lg-2 col-md-3 col-sm-4 col-6 mb-3">
+                    <div class="card spot-card {{ 'occupied' if spot.status == 'O' else 'available' }}" 
+                         {% if spot.status == 'O' %}
+                         data-bs-toggle="tooltip" 
+                         title="Click to view details"
+                         onclick="showSpotDetails({{ spot.id }})"
+                         style="cursor: pointer;"
+                         {% endif %}>
+                        <div class="card-body text-center p-2">
+                            <div class="spot-icon mb-1">
+                                {% if spot.status == 'O' %}
+                                    <i class="fas fa-car fa-2x text-warning"></i>
+                                {% else %}
+                                    <i class="fas fa-square-parking fa-2x text-success"></i>
+                                {% endif %}
+                            </div>
+                            <h6 class="mb-0">{{ spot.spot_number }}</h6>
+                            <small class="text-muted">
+                                {% if spot.status == 'O' %}Occupied{% else %}Available{% endif %}
+                            </small>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="text-center py-4">
+                <i class="fas fa-exclamation-triangle fa-3x text-warning mb-3"></i>
+                <p class="text-muted">No parking spots found for this lot.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% else %}
+<div class="text-center py-5">
+    <i class="fas fa-building fa-3x text-muted mb-3"></i>
+    <h4>No Parking Lots</h4>
+    <p class="text-muted">Create parking lots first to view parking spots.</p>
+    <a href="{{ url_for('manage_lots') }}" class="btn btn-primary">
+        <i class="fas fa-plus"></i> Create Parking Lot
+    </a>
+</div>
+{% endfor %}
+
+<!-- Spot Details Modal -->
+<div class="modal fade" id="spotDetailsModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-car"></i> Parking Spot Details
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="spotDetailsContent">
+                <!-- Details will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Initialize tooltips
+document.addEventListener('DOMContentLoaded', function() {
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+});
+
+function showSpotDetails(spotId) {
+    // This is a simplified version - in a real app, you'd fetch this via AJAX
+    const spots = {
+        {% for lot in lots %}
+            {% for spot in lot.parking_spots %}
+                {% if spot.status == 'O' %}
+                    {% set reservation = spot.get_current_reservation() %}
+                    {% if reservation %}
+                        {{ spot.id }}: {
+                            spotNumber: '{{ spot.spot_number }}',
+                            lotName: '{{ spot.parking_lot.prime_location_name }}',
+                            user: '{{ reservation.user.username }}',
+                            vehicle: '{{ reservation.vehicle_number }}',
+                            startTime: '{{ reservation.parking_timestamp.strftime("%Y-%m-%d %H:%M") }}',
+                            duration: '{{ format_duration(reservation.get_duration()) }}'
+                        },
+                    {% endif %}
+                {% endif %}
+            {% endfor %}
+        {% endfor %}
+    };
+    
+    const spotData = spots[spotId];
+    if (spotData) {
+        document.getElementById('spotDetailsContent').innerHTML = `
+            <div class="table-responsive">
+                <table class="table table-borderless">
+                    <tr>
+                        <td><strong>Spot Number:</strong></td>
+                        <td>${spotData.spotNumber}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Location:</strong></td>
+                        <td>${spotData.lotName}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>User:</strong></td>
+                        <td>${spotData.user}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Vehicle Number:</strong></td>
+                        <td>${spotData.vehicle}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Parked Since:</strong></td>
+                        <td>${spotData.startTime}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Duration:</strong></td>
+                        <td>${spotData.duration}</td>
+                    </tr>
+                </table>
+            </div>
+        `;
+        
+        const modal = new bootstrap.Modal(document.getElementById('spotDetailsModal'));
+        modal.show();
+    }
+}
+</script>
+{% endblock %}
