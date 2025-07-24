@@ -3,162 +3,375 @@
 {% block title %}Parking Spots - Vehicle Parking App{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2><i class="fas fa-square-parking"></i> Parking Spots Overview</h2>
-</div>
-
-{% for lot in lots %}
-<div class="card mb-4">
-    <div class="card-header">
-        <div class="d-flex justify-content-between align-items-center">
-            <div>
-                <h5 class="mb-0">{{ lot.prime_location_name }}</h5>
-                <small class="text-muted">{{ lot.address }}</small>
+<div class="container-fluid py-4">
+    <!-- Search and Filter -->
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+        <h2><i class="fas fa-square-parking me-2"></i>Parking Spots Overview</h2>
+        <div class="d-flex gap-3 flex-wrap">
+            <div class="input-group w-auto">
+                <span class="input-group-text"><i class="fas fa-search"></i></span>
+                <input type="text" class="form-control" id="searchInput" 
+                       placeholder="Search by spot number or location...">
             </div>
-            <div class="text-end">
-                <span class="badge bg-success">{{ lot.get_available_spots_count() }} Available</span>
-                <span class="badge bg-warning">{{ lot.get_occupied_spots_count() }} Occupied</span>
-            </div>
+            <select class="form-select w-auto" id="statusFilter">
+                <option value="all">All Statuses</option>
+                <option value="available">Available</option>
+                <option value="occupied">Occupied</option>
+            </select>
         </div>
     </div>
-    
-    <div class="card-body">
-        {% if lot.parking_spots %}
-            <div class="row">
-                {% for spot in lot.parking_spots %}
-                <div class="col-lg-2 col-md-3 col-sm-4 col-6 mb-3">
-                    <div class="card spot-card {{ 'occupied' if spot.status == 'O' else 'available' }}" 
-                         {% if spot.status == 'O' %}
-                         data-bs-toggle="tooltip" 
-                         title="Click to view details"
-                         onclick="showSpotDetails({{ spot.id }})"
-                         style="cursor: pointer;"
-                         {% endif %}>
-                        <div class="card-body text-center p-2">
-                            <div class="spot-icon mb-1">
-                                {% if spot.status == 'O' %}
-                                    <i class="fas fa-car fa-2x text-warning"></i>
-                                {% else %}
-                                    <i class="fas fa-square-parking fa-2x text-success"></i>
-                                {% endif %}
-                            </div>
-                            <h6 class="mb-0">{{ spot.spot_number }}</h6>
-                            <small class="text-muted">
-                                {% if spot.status == 'O' %}Occupied{% else %}Available{% endif %}
-                            </small>
-                        </div>
+
+    <!-- Parking Lots -->
+    <div id="parkingLotsContainer">
+        {% for lot in lots %}
+        <div class="card mb-4 lot-card" data-lot-name="{{ lot.prime_location_name|lower }}">
+            <div class="card-header bg-light">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="mb-0">{{ lot.prime_location_name }}</h5>
+                        <small class="text-muted">{{ lot.address }}</small>
+                    </div>
+                    <div class="text-end">
+                        <span class="badge bg-success me-2">
+                            <span class="available-count">{{ lot.get_available_spots_count() }}</span> Available
+                        </span>
+                        <span class="badge bg-warning">
+                            <span class="occupied-count">{{ lot.get_occupied_spots_count() }}</span> Occupied
+                        </span>
                     </div>
                 </div>
-                {% endfor %}
             </div>
+            
+            <div class="card-body">
+                {% if lot.parking_spots %}
+                    <div class="row spots-container">
+                        {% for spot in lot.parking_spots %}
+                        <div class="col-lg-2 col-md-3 col-sm-4 col-6 mb-3 spot-item" 
+                             data-status="{{ spot.status|lower }}"
+                             data-spot-number="{{ spot.spot_number|lower }}">
+                            <div class="card spot-card h-100 {{ 'occupied' if spot.status == 'O' else 'available' }}"
+                                 {% if spot.status == 'O' %}
+                                 data-bs-toggle="tooltip"
+                                 title="Click to view details"
+                                 onclick="showSpotDetails({{ spot.id }})"
+                                 style="cursor: pointer;"
+                                 {% endif %}>
+                                <div class="card-body text-center p-2 position-relative">
+                                    <div class="spot-icon mb-1">
+                                        {% if spot.status == 'O' %}
+                                            <i class="fas fa-car fa-2x text-warning animate__animated animate__pulse"></i>
+                                        {% else %}
+                                            <i class="fas fa-square-parking fa-2x text-success"></i>
+                                        {% endif %}
+                                    </div>
+                                    <h6 class="mb-0">{{ spot.spot_number }}</h6>
+                                    <small class="text-muted status-text">
+                                        {% if spot.status == 'O' %}Occupied{% else %}Available{% endif %}
+                                    </small>
+                                    {% if spot.status == 'O' %}
+                                        <span class="badge bg-danger position-absolute top-0 end-0 m-1">Active</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-exclamation-triangle fa-3x text-warning mb-3"></i>
+                        <p class="text-muted">No parking spots found for this lot.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
         {% else %}
-            <div class="text-center py-4">
-                <i class="fas fa-exclamation-triangle fa-3x text-warning mb-3"></i>
-                <p class="text-muted">No parking spots found for this lot.</p>
-            </div>
-        {% endif %}
+        <div class="text-center py-5">
+            <i class="fas fa-building fa-3x text-muted mb-3"></i>
+            <h4>No Parking Lots</h4>
+            <p class="text-muted">Create parking lots first to view parking spots.</p>
+            <a href="{{ url_for('manage_lots') }}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Create Parking Lot
+            </a>
+        </div>
+        {% endfor %}
     </div>
-</div>
-{% else %}
-<div class="text-center py-5">
-    <i class="fas fa-building fa-3x text-muted mb-3"></i>
-    <h4>No Parking Lots</h4>
-    <p class="text-muted">Create parking lots first to view parking spots.</p>
-    <a href="{{ url_for('manage_lots') }}" class="btn btn-primary">
-        <i class="fas fa-plus"></i> Create Parking Lot
-    </a>
-</div>
-{% endfor %}
 
-<!-- Spot Details Modal -->
-<div class="modal fade" id="spotDetailsModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">
-                    <i class="fas fa-car"></i> Parking Spot Details
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body" id="spotDetailsContent">
-                <!-- Details will be loaded here -->
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="d-none position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-50 d-flex align-items-center justify-content-center" style="z-index: 9999;">
+        <div class="spinner-border text-light" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+
+    <!-- Spot Details Modal -->
+    <div class="modal fade" id="spotDetailsModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-car me-2"></i>Parking Spot Details
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="spotDetailsContent">
+                    <!-- Details will be loaded here -->
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-danger me-2" onclick="endParkingSession()">End Parking</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
             </div>
         </div>
     </div>
 </div>
 {% endblock %}
 
+{% block styles %}
+<style>
+.spot-card {
+    transition: transform 0.2s;
+    border: 2px solid transparent;
+}
+
+.spot-card:hover {
+    transform: translateY(-5px);
+}
+
+.spot-card.available {
+    border-color: #28a745;
+    background-color: #e6ffe6;
+}
+
+.spot-card.occupied {
+    border-color: #ffc107;
+    background-color: #fff3cd;
+}
+
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+}
+
+.lot-card {
+    animation: fadeIn 0.5s ease-in;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+</style>
+{% endblock %}
+
 {% block scripts %}
 <script>
-// Initialize tooltips
+// Initialize tooltips and search/filter functionality
 document.addEventListener('DOMContentLoaded', function() {
-    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
-        return new bootstrap.Tooltip(tooltipTriggerEl);
-    });
+    // Initialize tooltips
+    const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+    tooltipTriggerList.forEach(el => new bootstrap.Tooltip(el));
+
+    // Search functionality
+    const searchInput = document.getElementById('searchInput');
+    const statusFilter = document.getElementById('statusFilter');
+    const lots = document.querySelectorAll('.lot-card');
+    const spots = document.querySelectorAll('.spot-item');
+
+    function filterSpots() {
+        const searchTerm = searchInput.value.toLowerCase();
+        const status = statusFilter.value;
+
+        lots.forEach(lot => {
+            const lotName = lot.dataset.lotName;
+            const lotSpots = lot.querySelectorAll('.spot-item');
+            let hasVisibleSpots = false;
+
+            lotSpots.forEach(spot => {
+                const spotNumber = spot.dataset.spotNumber;
+                const spotStatus = spot.dataset.status;
+                
+                const matchesSearch = spotNumber.includes(searchTerm) || lotName.includes(searchTerm);
+                const matchesStatus = status === 'all' || spotStatus === status;
+
+                if (matchesSearch && matchesStatus) {
+                    spot.style.display = 'block';
+                    hasVisibleSpots = true;
+                } else {
+                    spot.style.display = 'none';
+                }
+            });
+
+            lot.style.display = hasVisibleSpots ? 'block' : 'none';
+        });
+    }
+
+    searchInput.addEventListener('input', filterSpots);
+    statusFilter.addEventListener('change', filterSpots);
 });
 
-function showSpotDetails(spotId) {
-    // This is a simplified version - in a real app, you'd fetch this via AJAX
-    const spots = {
-        {% for lot in lots %}
-            {% for spot in lot.parking_spots %}
-                {% if spot.status == 'O' %}
-                    {% set reservation = spot.get_current_reservation() %}
-                    {% if reservation %}
-                        {{ spot.id }}: {
-                            spotNumber: '{{ spot.spot_number }}',
-                            lotName: '{{ spot.parking_lot.prime_location_name }}',
-                            user: '{{ reservation.user.username }}',
-                            vehicle: '{{ reservation.vehicle_number }}',
-                            startTime: '{{ reservation.parking_timestamp.strftime("%Y-%m-%d %H:%M") }}',
-                            duration: '{{ format_duration(reservation.get_duration()) }}'
-                        },
+// Spot details
+async function showSpotDetails(spotId) {
+    showLoading(true);
+    try {
+        // Simulated AJAX call - replace with actual endpoint
+        const spots = {
+            {% for lot in lots %}
+                {% for spot in lot.parking_spots %}
+                    {% if spot.status == 'O' %}
+                        {% set reservation = spot.get_current_reservation() %}
+                        {% if reservation %}
+                            {{ spot.id }}: {
+                                spotNumber: '{{ spot.spot_number }}',
+                                lotName: '{{ spot.parking_lot.prime_location_name }}',
+                                user: '{{ reservation.user.username }}',
+                                vehicle: '{{ reservation.vehicle_number }}',
+                                startTime: '{{ reservation.parking_timestamp.strftime("%Y-%m-%d %H:%M") }}',
+                                duration: '{{ format_duration(reservation.get_duration()) }}',
+                                spotId: {{ spot.id }}
+                            },
+                        {% endif %}
                     {% endif %}
-                {% endif %}
+                {% endfor %}
             {% endfor %}
-        {% endfor %}
-    };
-    
-    const spotData = spots[spotId];
-    if (spotData) {
-        document.getElementById('spotDetailsContent').innerHTML = `
-            <div class="table-responsive">
-                <table class="table table-borderless">
-                    <tr>
-                        <td><strong>Spot Number:</strong></td>
-                        <td>${spotData.spotNumber}</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Location:</strong></td>
-                        <td>${spotData.lotName}</td>
-                    </tr>
-                    <tr>
-                        <td><strong>User:</strong></td>
-                        <td>${spotData.user}</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Vehicle Number:</strong></td>
-                        <td>${spotData.vehicle}</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Parked Since:</strong></td>
-                        <td>${spotData.startTime}</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Duration:</strong></td>
-                        <td>${spotData.duration}</td>
-                    </tr>
-                </table>
-            </div>
-        `;
-        
-        const modal = new bootstrap.Modal(document.getElementById('spotDetailsModal'));
-        modal.show();
+        };
+
+        const spotData = spots[spotId];
+        if (spotData) {
+            document.getElementById('spotDetailsContent').innerHTML = `
+                <div class="table-responsive">
+                    <table class="table table-borderless">
+                        <tr>
+                            <td><strong>Spot Number:</strong></td>
+                            <td>${spotData.spotNumber}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Location:</strong></td>
+                            <td>${spotData.lotName}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>User:</strong></td>
+                            <td>${spotData.user}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Vehicle Number:</strong></td>
+                            <td>${spotData.vehicle}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Parked Since:</strong></td>
+                            <td>${spotData.startTime}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Duration:</strong></td>
+                            <td>${spotData.duration}</td>
+                        </tr>
+                    </table>
+                </div>
+                <div class="alert alert-info mt-3">
+                    <i class="fas fa-info-circle me-2"></i>
+                    Click 'End Parking' to free up this spot
+                </div>
+            `;
+            document.getElementById('spotDetailsModal').dataset.currentSpot = spotId;
+            const modal = new bootstrap.Modal(document.getElementById('spotDetailsModal'));
+            modal.show();
+        } else {
+            showError('Spot details not found');
+        }
+    } catch (error) {
+        showError('Error loading spot details: ' + error.message);
+    } finally {
+        showLoading(false);
     }
 }
+
+// End parking session
+async function endParkingSession() {
+    const modal = document.getElementById('spotDetailsModal');
+    const spotId = modal.dataset.currentSpot;
+    
+    showLoading(true);
+    try {
+        // Simulated AJAX call - replace with actual endpoint
+        // await fetch(`/api/end-parking/${spotId}`, { method: 'POST' });
+        
+        const spotCard = document.querySelector(`.spot-card[onclick="showSpotDetails(${spotId})"]`);
+        if (spotCard) {
+            spotCard.classList.remove('occupied');
+            spotCard.classList.add('available');
+            spotCard.removeAttribute('onclick');
+            spotCard.removeAttribute('data-bs-toggle');
+            spotCard.removeAttribute('title');
+            spotCard.style.cursor = 'default';
+            
+            const icon = spotCard.querySelector('.spot-icon i');
+            icon.classList.remove('fa-car', 'text-warning', 'animate__animated', 'animate__pulse');
+            icon.classList.add('fa-square-parking', 'text-success');
+            
+            const statusText = spotCard.querySelector('.status-text');
+            statusText.textContent = 'Available';
+            
+            const badge = spotCard.querySelector('.badge');
+            if (badge) badge.remove();
+            
+            const lotCard = spotCard.closest('.lot-card');
+            const availableCount = lotCard.querySelector('.available-count');
+            const occupiedCount = lotCard.querySelector('.occupied-count');
+            availableCount.textContent = parseInt(availableCount.textContent) + 1;
+            occupiedCount.textContent = parseInt(occupiedCount.textContent) - 1;
+        }
+        
+        bootstrap.Modal.getInstance(modal).hide();
+        showSuccess('Parking session ended successfully');
+    } catch (error) {
+        showError('Error ending parking session: ' + error.message);
+    } finally {
+        showLoading(false);
+    }
+}
+
+// Utility functions
+function showLoading(show) {
+    document.getElementById('loadingOverlay').classList.toggle('d-none', !show);
+}
+
+function showError(message) {
+    const alert = document.createElement('div');
+    alert.className = 'alert alert-danger alert-dismissible fade show';
+    alert.innerHTML = `
+        <i class="fas fa-exclamation-triangle me-2"></i>
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.getElementById('parkingLotsContainer').prepend(alert);
+    setTimeout(() => alert.remove(), 5000);
+}
+
+function showSuccess(message) {
+    const alert = document.createElement('div');
+    alert.className = 'alert alert-success alert-dismissible fade show';
+    alert.innerHTML = `
+        <i class="fas fa-check-circle me-2"></i>
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.getElementById('parkingLotsContainer').prepend(alert);
+    setTimeout(() => alert.remove(), 5000);
+}
+
+// Real-time updates (simulated)
+setInterval(async () => {
+    try {
+        // Simulated real-time update - replace with actual WebSocket or polling
+        const lots = document.querySelectorAll('.lot-card');
+        lots.forEach(lot => {
+            const available = lot.querySelector('.available-count');
+            const occupied = lot.querySelector('.occupied-count');
+            // Add your real-time update logic here
+        });
+    } catch (error) {
+        console.error('Error in real-time update:', error);
+    }
+}, 30000);
 </script>
 {% endblock %}

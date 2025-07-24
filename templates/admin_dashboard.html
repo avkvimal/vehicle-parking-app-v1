@@ -12,7 +12,6 @@
     </div>
 </div>
 
-<!-- Stats Cards -->
 <div class="row mb-4">
     <div class="col-md-2">
         <div class="card text-center">
@@ -87,7 +86,6 @@
     </div>
 </div>
 
-<!-- Charts Row -->
 <div class="row mb-4">
     <div class="col-md-6">
         <div class="card">
@@ -112,7 +110,6 @@
     </div>
 </div>
 
-<!-- Recent Reservations -->
 <div class="row">
     <div class="col-md-12">
         <div class="card">
@@ -148,7 +145,7 @@
                                     </td>
                                     <td>{{ reservation.vehicle_number }}</td>
                                     <td>{{ reservation.parking_timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
-                                    <td>{{ format_duration(reservation.duration) if format_duration else 'N/A' }}</td> <!-- Handle undefined function -->
+                                    <td>{{ format_duration(reservation.duration) if format_duration else 'N/A' }}</td>
                                     <td>
                                         {% if reservation.is_active() %}
                                             <span class="badge bg-success">Active</span>
@@ -157,8 +154,10 @@
                                         {% endif %}
                                     </td>
                                     <td>
+                                        {# FIX: Added an else block to correctly display N/A only when cost is not available. #}
                                         {% if reservation.parking_cost %}
                                             ₹{{ '%.2f'|format(reservation.parking_cost) }}
+                                        {% else %}
                                             <span class="text-muted">N/A</span>
                                         {% endif %}
                                     </td>
@@ -178,7 +177,6 @@
 </div>
 
 {% if view == 'users' %}
-<!-- Users Section -->
 <div class="row mt-4">
     <div class="col-md-12">
         <div class="card">
@@ -226,6 +224,13 @@
 
 {% block scripts %}
 <script>
+// FIX: Pass stats from Jinja2 to a clean JavaScript object to avoid linter errors.
+const statsData = {
+    available: {{ stats.available_spots or 0 }},
+    occupied: {{ stats.occupied_spots or 0 }},
+    total: {{ stats.total_spots or 0 }}
+};
+
 // Spots Status Chart
 const spotsCtx = document.getElementById('spotsChart').getContext('2d');
 new Chart(spotsCtx, {
@@ -233,7 +238,7 @@ new Chart(spotsCtx, {
     data: {
         labels: ['Available', 'Occupied'],
         datasets: [{
-            data: [{{ stats.available_spots }}, {{ stats.occupied_spots }}],
+            data: [statsData.available, statsData.occupied],
             backgroundColor: ['#198754', '#ffc107'],
             borderWidth: 0
         }]
@@ -250,8 +255,9 @@ new Chart(spotsCtx, {
 });
 
 // Occupancy Rate Chart
-const occupancyCtx = document.getElementById('occupancyChart').getContext('2d'); // Fixed missing parenthesis
-const occupancyRate = {{ (stats.total_spots > 0 and (stats.occupied_spots / stats.total_spots * 100) or 0) | round(2) }};
+// FIX: Calculate the rate in pure JavaScript.
+const occupancyRate = statsData.total > 0 ? (statsData.occupied / statsData.total * 100) : 0;
+const occupancyCtx = document.getElementById('occupancyChart').getContext('2d');
 new Chart(occupancyCtx, {
     type: 'bar',
     data: {
