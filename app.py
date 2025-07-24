@@ -58,7 +58,7 @@ def create_admin_user():
             username='admin',
             name='Administrator',
             mobile='9876543210',
-            email='admin@parkease.com',
+            email='admin@thanundi.com',
             password_hash=generate_password_hash('admin123'),
         )
         db.session.add(admin)
