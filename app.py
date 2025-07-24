@@ -2,7 +2,7 @@
 import os
 import logging
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from flask import Flask
 from controllers.extensions import db
 
@@ -58,7 +58,7 @@ def create_admin_user():
             address='Admin Address',
             pin_code='123456',  # ← Add a valid PIN code
             role='admin',
-            create_at=datetime.utcnow()
+            create_at=datetime.now(timezone.utc)
         )
 
         db.session.add(admin)
@@ -69,7 +69,7 @@ def create_admin_user():
 def create_sample_parking_lots():
     "Create  sample parking lots if none exist"
     from models.models import ParkingLot
-    from controllers.utils import create_parking_spot_for_lot, create_parking_spots_for_lot
+    from controllers.utils import create_parking_spots_for_lot
     if ParkingLot.query.count() == 0:
         sample_lots = [
             {

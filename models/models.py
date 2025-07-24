@@ -1,5 +1,5 @@
 # Import Modules
-from datetime import datetime, timezone
+from datetime import datetime, timezone,  timezone
 from controllers.extensions import db
 
 # User Model
@@ -39,15 +39,15 @@ class ParkingLot(db.Model):
     "Parking lot model for parking lots"
     id = db.Column(db.Integer, primary_key=True)
     parking_lot_id = db.Column(db.String(20), unique=True, nullable=False) # User-freiendly ID
-    prime_loaction_name = db.Column(db.String(100), nullable=False)
+    prime_location_name = db.Column(db.String(100))
     address = db.Column(db.Text, nullable=False)
     pin_code = db.Column(db.String(6), nullable=False)
     price_per_hour = db.Column(db.Float, nullable=False)
     maximum_number_of_spots = db.Column(db.Integer, nullable=False)
     latitude = db.Column(db.Float, nullable=False)
     longitude = db.Column(db.Float, nullable=False)
-    floors = db.Column(db.Integer, default=1, nullable=False)
-    create_at = db.Column(db.DateTime, default=datetime.utcnow)
+    floors = db.Column(db.Integer, nullable=False)
+    create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
 
     # Relationships with parking spots
     parking_spot = db.relationship("ParkingSpot", backref="parking_lot", lazy=True, cascade='all, delete-orphan')
@@ -76,7 +76,7 @@ class ParkingSpot(db.Model):
     lot_id = db.Column(db.Integer, db.ForeignKey('parking_lot.id'), nullable=False)
     floor = db.Column(db.Integer, default=1, nullable=False)
     status = db.Column(db.String(1), default='A', nullable=False)  # A for Available, O for Occupied
-    create_at = db.Column(db.DateTime, default=datetime.utcnow)
+    create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
 
     # Relationships with reservations
     reservations = db.relationship('Reservation', backref='parking_spot', lazy=True)    
@@ -101,16 +101,16 @@ class Reservation(db.Model):
     booking_id = db.Column(db.String(20), unique=True, nullable=False)  # Unique booking ID
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
     spot_id = db.Column(db.Integer, db.ForeignKey('parking_spot.id'), nullable=False)
-    parking_timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+    parking_timestamp = db.Column(db.DateTime, default=datetime.now(timezone.utc))
     leaving_timestamp = db.Column(db.DateTime, nullable=True)  # Nullable if not yet left
     parking_cost = db.Column(db.Float, nullable=True)  # Nullable until leaving
     vehicle_number = db.Column(db.String(20), nullable=False)
-    vehicle_type = db.Column(db.String(20), default='car', nullable=False)  # e.g.,    
-    booking_date =db.Column(db.Date, nullable=False, default=datetime.utcnow().date())
-    booking_time = db.Column(db.Time, nullable=False, default=datetime.utcnow().time())
+    vehicle_type = db.Column(db.String(20), nullable=False, default='car')  
+    booking_date = db.Column(db.Date, nullable=False, default=lambda: datetime.now(timezone.utc).date())
+    booking_time = db.Column(db.Time, nullable=False, default=lambda: datetime.now(timezone.utc).date())
     payment_status = db.Column(db.String(20), default='pending', nullable=False)  # e.g., pending, completed, cancelled
     payment_method = db.Column(db.String(20), default='online', nullable=False)
-    create_at = db.Column(db.DateTime, default=datetime.utcnow)
+    create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
 
     def __repr__(self):
         return f'<Reservation {self.id} by User {self.user_id}>'
@@ -128,7 +128,7 @@ class Reservation(db.Model):
     
     def get_duration(self):
         "Get duration of parking"
-        end_time = self.leaving_timestamp or datetime.utcnow()
+        end_time = self.leaving_timestamp or datetime.now(timezone.utc)()
         duration = end_time - self.parking_timestamp
         return duration
     
@@ -146,7 +146,7 @@ class Payment(db.Model):
     payment_method = db.Column(db.String(20), default='online', nullable=False)  # e.g., online, cash
     status = db.Column(db.String(20), default='pending', nullable=False)  # e.g., pending, completed, failed
     transaction_id = db.Column(db.String(50), unique=True, nullable=True)  # Unique transaction ID
-    create_at = db.Column(db.DateTime, default=datetime.utcnow)
+    create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
 
     reservation = db.relationship('Reservation', backref='payment', lazy=True)
 

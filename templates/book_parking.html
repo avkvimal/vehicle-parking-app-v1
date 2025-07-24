@@ -48,8 +48,7 @@
                                 {% for lot_id, lot_info in booking_form.lot_id.choices %}
                                     {% set lot = lots[loop.index0] if lots else none %}
                                     <div class="col-md-6">
-                                        <div class="card parking-lot-card" 
-                                             onclick="selectLot({{ lot_id }})">
+                                        <div class="card parking-lot-card" data-lot-id="{{ lot_id }}">
                                             <div class="card-body">
                                                 <div class="form-check">
                                                     <input class="form-check-input" type="radio" 

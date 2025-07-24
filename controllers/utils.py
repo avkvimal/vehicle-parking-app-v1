@@ -76,17 +76,17 @@ def get_user_dashboard_stats(user_id):
     }
 
 # Create parking spots for a new lot
-def create_parking_spots(lot_id, num_spots):
+def create_parking_spots_for_lot(lot_id, num_spots):
     "Create parking spots for a new parking lot"
     lot = ParkingLot.query.get(lot_id)
     if not lot:
         return False
     
-    spot_per_floor = num_spots // lot.num_floors
-    remaining_spots = num_spots % lot.num_floors
+    spot_per_floor = num_spots // lot.floors
+    remaining_spots = num_spots % lot.floors
 
     spot_counter = 1
-    for floor in range(1, lot.num_floors + 1):
+    for floor in range(1, lot.floors + 1):
         # Calculate number of spots for this floor
         floor_spots = spot_per_floor + (1 if remaining_spots > 0 else 0)
         
