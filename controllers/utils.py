@@ -1,7 +1,8 @@
 # Import modules
 from datetime import datetime, timedelta
-from models import ParkingLot, ParkingSpot, Reservation, User
-from app import db
+from models.models import ParkingLot, ParkingSpot, Reservation, User
+from controllers.extensions import db
+
 
 # Allocate a parking spot to a user
 def allocate_parking_spot(lot_id):

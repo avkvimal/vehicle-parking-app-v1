@@ -1,6 +1,6 @@
 # Import Modules
-from datetime import datetime
-from app import db
+from datetime import datetime, timezone
+from controllers.extensions import db
 
 # User Model
 class User(db.Model):
@@ -11,11 +11,11 @@ class User(db.Model):
     name = db.Column(db.String(100), nullable=False)
     mobile = db.Column(db.String(15), unique=True, nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)
-    password = db.Column(db.String(256), nullable=False)
+    password_hash = db.Column(db.String(128), nullable=False)
     address = db.Column(db.Text, nullable=True)
     pin_code = db.Column(db.String(6), nullable=False)
     role = db.Column(db.String(20), nullable=False, default='user')
-    create_at = db.Column(db.DateTime, default=datetime.utcnow)
+    create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
     
     # Relationships with reservations
     reservatons = db.relationship('Reservation', backref='user', lazy=True)

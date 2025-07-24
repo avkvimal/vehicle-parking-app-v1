@@ -1,11 +1,17 @@
 # import modules
+from flask import session 
+
+from forms import LoginForm, RegistrationForm, ParkingLotForm, BookParkingForm  
+from controllers.utils import format_duration 
+
+
 from flask import render_template, request, redirect, url_for, flash
 from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime
 
 from app import app, db
-from models import User, ParkingLot, ParkingSpot, Reservation
-from utils import (allocate_parking_spot, release_parking_spot, get_dashboard_stats, get_user_dashboard_stats, create_parking_spots_for_lot, format_datetime)
+from models.models import User, ParkingLot, ParkingSpot, Reservation
+from controllers.utils import (allocate_parking_spot, release_parking_spot, get_dashboard_stats, get_user_dashboard_stats, create_parking_spots_for_lot, format_datetime)
 
 # Decorator required login
 def login_required(f):
@@ -122,7 +128,7 @@ def admin_dashboard():
     stats = get_dashboard_stats()
     recent_reservations = Reservation.query.order_by(Reservation.parking_timestamp.desc()).limit(10).all()
 
-    return render_template('admin_dashboard.html', stats=stats, recent_reservations=recent_reservations, format_dutetime=format_duretime)
+    return render_template('admin_dashboard.html', stats=stats, recent_reservations=recent_reservations, format_datetime=format_datetime)
 
 @app.route('/admin/lots')
 @admin_required
@@ -131,7 +137,7 @@ def manage_lots():
     lots = ParkingLot.query.all()
     return render_template('manage_lots.html', lots=lots)
 
-@aap.route('/admin/lots/new', methods=['GET', 'POST'])
+@app.route('/admin/lots/new', methods=['GET', 'POST'])
 @admin_required
 def new_lot():
     """Create a new parking lot"""
@@ -223,7 +229,7 @@ def delete_lot(lot_id):
 def parking_spots():
     """Render parking spots management page"""
     spots = ParkingSpot.query.all()
-    return render_template('parking_spots.html', lots=lots)
+    return render_template('parking_spots.html', spots=spots)
 
 @app.route('/admin/users')
 @admin_required

@@ -2,7 +2,7 @@
 from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, FloatField, IntegerField, TextAreaField, SelectField, DateField, TimeField
 from wtforms.validators import DataRequired, Email, Length, NumberRange, ValidationError
-from models import User, ParkingLot
+from models.models import User, ParkingLot
 
 # Login Form
 class LoginForm(FlaskForm):

@@ -4,19 +4,14 @@ import logging
 
 from datetime import datetime, timedelta
 from flask import Flask
-from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy.orm import DeclarativeBase
+from controllers.extensions import db
+
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import generate_password_hash
 
 # Configure Logging Setup
 logging.basicConfig(level=logging.DEBUG)
 
-#SQL Alchemy Base Model Setup
-class Base(DeclarativeBase):
-    pass
-
-db = SQLAlchemy(model_class=Base)
 
 # Flask app Creation
 app = Flask(__name__)
@@ -51,16 +46,21 @@ db.init_app(app)
 # Admin User Creation Helper
 def create_admin_user():
     "Create default admin user if it doesn't exist"
-    from models import User
+    from models.models import User
     admin = User.query.filter_by(username='admin').first()
     if not admin:
-        admin = User (
+        admin = User(
             username='admin',
             name='Administrator',
             mobile='9876543210',
             email='admin@thanundi.com',
             password_hash=generate_password_hash('admin123'),
+            address='Admin Address',
+            pin_code='123456',  # ← Add a valid PIN code
+            role='admin',
+            create_at=datetime.utcnow()
         )
+
         db.session.add(admin)
         db.session.commit()
         logging.info("Default adminuser created: username=admin, password=admin123")
@@ -68,8 +68,8 @@ def create_admin_user():
 # Sample Parking Lot Creation Helper
 def create_sample_parking_lots():
     "Create  sample parking lots if none exist"
-    from models import ParkingLot
-    from utils import create_parking_spot_for_lot, create_parking_spots_for_lot
+    from models.models import ParkingLot
+    from controllers.utils import create_parking_spot_for_lot, create_parking_spots_for_lot
     if ParkingLot.query.count() == 0:
         sample_lots = [
             {
@@ -142,7 +142,7 @@ def create_sample_parking_lots():
         for lot_data in sample_lots:
             lot = ParkingLot(**lot_data)
             db.session.add(lot)
-            db.session.flusk() # Get the lot ID
+            db.session.flush() # Get the lot ID
 
             # Create parking spots for ths lot
             create_parking_spots_for_lot(lot.id, lot.maximum_number_of_spots)
@@ -152,7 +152,7 @@ def create_sample_parking_lots():
 # App 
 with app.app_context():
     # Import models to ensure tables are created
-    import models
+    from models.models import User
 
     # Drop all tabls and receate them (for development)
     db.drop_all()
@@ -165,7 +165,7 @@ with app.app_context():
     create_sample_parking_lots()
 
 # Import routes after app initilization
-import routes
+import controllers.routes as routes
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=    app.run(host='0.0.0.0', port=5000, debug=True))
+    app.run(host='0.0.0.0', port=5000, debug=True)
