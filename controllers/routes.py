@@ -1,7 +1,7 @@
 # import modules
 from flask import session 
 
-from forms import LoginForm, RegistrationForm, ParkingLotForm, BookParkingForm  
+from forms.forms import LoginForm, RegistrationForm, ParkingLotForm, BookParkingForm  
 from controllers.utils import format_duration 
 
 
@@ -11,7 +11,7 @@ from datetime import datetime
 
 from app import app, db
 from models.models import User, ParkingLot, ParkingSpot, Reservation
-from controllers.utils import (allocate_parking_spot, release_parking_spot, get_dashboard_stats, get_user_dashboard_stats, create_parking_spots_for_lot, format_datetime)
+from controllers.utils import (allocate_parking_spot, release_parking_spot, get_dashboard_stats, get_user_dashboard_stats, create_parking_spots_for_lot, format_duration)
 
 # Decorator required login
 def login_required(f):
@@ -128,7 +128,7 @@ def admin_dashboard():
     stats = get_dashboard_stats()
     recent_reservations = Reservation.query.order_by(Reservation.parking_timestamp.desc()).limit(10).all()
 
-    return render_template('admin_dashboard.html', stats=stats, recent_reservations=recent_reservations, format_datetime=format_datetime)
+    return render_template('admin_dashboard.html', stats=stats, recent_reservations=recent_reservations, format_duration=format_duration)
 
 @app.route('/admin/lots')
 @admin_required

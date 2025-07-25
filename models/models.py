@@ -77,6 +77,8 @@ class ParkingSpot(db.Model):
     floor = db.Column(db.Integer, default=1, nullable=False)
     status = db.Column(db.String(1), default='A', nullable=False)  # A for Available, O for Occupied
     create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
+    vehicle_type = db.Column(db.String, nullable=False, default='car')
+
 
     # Relationships with reservations
     reservations = db.relationship('Reservation', backref='parking_spot', lazy=True)    
