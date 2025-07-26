@@ -3,7 +3,7 @@ import os
 import logging
 
 from datetime import datetime, timedelta, timezone
-from flask import Flask
+from flask import Flask, session
 from controllers.extensions import db
 
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -164,8 +164,24 @@ with app.app_context():
     # Create sample parking lots
     create_sample_parking_lots()
 
+# Make session available in all templates
+@app.context_processor
+def inject_session():
+    return dict(session=session)
+
+
 # Import routes after app initilization
-import controllers.routes as routes
+#import controllers.routes as routes
+
+from controllers.routes import main
+app.register_blueprint(main)
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)
+
+
+# Add this after importing routes for debugging
+with app.app_context():
+    print("Registered routes:")
+    for rule in app.url_map.iter_rules():
+        print(f"  {rule.endpoint}: {rule.rule}")

@@ -10,13 +10,14 @@ class LoginForm(FlaskForm):
 
 # Registration Form
 class RegistrationForm(FlaskForm):
+    name = StringField('Full Name', validators=[DataRequired(), Length(min=2, max=100)])
     username = StringField('Username', validators=[DataRequired(), Length(min=4, max=80)])
     email = StringField('Email', validators=[DataRequired(), Email()])
     password = PasswordField('Password', validators=[DataRequired(), Length(min=6, max=35)])
     confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password', message='Passwords do not match.')])
     address = StringField('Address', validators=[DataRequired(), Length(max=200)])
     pin_code = StringField('Pin Code', validators=[DataRequired(), Length(min=6, max=6)])
-    phone_number = StringField('Phone Number', validators=[DataRequired(), Length(min=10, max=15)])
+    mobile = StringField('Phone Number', validators=[DataRequired(), Length(min=10, max=15)])
 
     def validate_username(self, username):
         user = User.query.filter_by(username=username.data).first()

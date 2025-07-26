@@ -48,6 +48,13 @@ class ParkingLot(db.Model):
     longitude = db.Column(db.Float, nullable=False)
     floors = db.Column(db.Integer, nullable=False)
     create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
+    def get_available_spot_count():
+        """Get count of available parking spots for this lot"""
+        from models.models import ParkingSpot  # Import here to avoid circular import
+        return ParkingSpot.query.filter_by(
+            lot_id=self.id, 
+            status='A'  # 'A' for Available
+        ).count()
 
     # Relationships with parking spots
     parking_spot = db.relationship("ParkingSpot", backref="parking_lot", lazy=True, cascade='all, delete-orphan')

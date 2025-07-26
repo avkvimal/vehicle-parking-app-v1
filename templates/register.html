@@ -1,192 +1,73 @@
 {% extends "base.html" %}
 
-{% block title %}Register - Thānundi{% endblock %}
+{% block title %}Register - Vehicle Parking App{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-md-8 col-lg-6">
-        <div class="card shadow">
-            <div class="card-body p-5">
-                <!-- Header -->
-                <div class="text-center mb-4">
-                    <div class="display-4 text-primary mb-3">
-                        <i class="fas fa-user-plus"></i>
-                    </div>
-                    <h2>Join Thānundi</h2>
-                    <p class="text-muted">Create your account to start parking smarter</p>
-                </div>
-
-                <!-- Registration Form -->
+    <div class="col-md-6 col-lg-5">
+        <div class="card">
+            <div class="card-header text-center">
+                <h3><i class="fas fa-user-plus"></i> Register</h3>
+                <p class="text-muted mb-0">Create your parking account</p>
+            </div>
+            
+            <div class="card-body">
                 <form method="POST">
                     {{ form.hidden_tag() }}
                     
                     <div class="mb-3">
-                        <div class="input-group input-group-lg">
-                            <span class="input-group-text">
-                                <i class="fas fa-user"></i>
-                            </span>
-                            {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="Enter your full name") }}
-                        </div>
-                        {% if form.name.errors %}
-                            <div class="text-danger small mt-1">
-                                {% for error in form.name.errors %}
-                                    {{ error }}
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <div class="input-group input-group-lg">
-                            <span class="input-group-text">
-                                <i class="fas fa-at"></i>
-                            </span>
-                            {{ form.username(class="form-control" + (" is-invalid" if form.username.errors else ""), placeholder="Choose a username") }}
-                        </div>
+                        {{ form.username.label(class="form-label") }}
+                        {{ form.username(class="form-control" + (" is-invalid" if form.username.errors else "")) }}
                         {% if form.username.errors %}
-                            <div class="text-danger small mt-1">
+                            <div class="invalid-feedback">
                                 {% for error in form.username.errors %}
                                     {{ error }}
                                 {% endfor %}
                             </div>
                         {% endif %}
-                        <div class="form-text">
-                            <small><i class="fas fa-info-circle"></i> Username must be at least 3 characters long</small>
-                        </div>
+                        <div class="form-text">Choose a unique username (3-80 characters)</div>
                     </div>
-
+                    
                     <div class="mb-3">
-                        <div class="input-group input-group-lg">
-                            <span class="input-group-text">
-                                <i class="fas fa-phone"></i>
-                            </span>
-                            {{ form.mobile(class="form-control" + (" is-invalid" if form.mobile.errors else ""), placeholder="Enter mobile number") }}
-                        </div>
-                        {% if form.mobile.errors %}
-                            <div class="text-danger small mt-1">
-                                {% for error in form.mobile.errors %}
-                                    {{ error }}
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <div class="input-group input-group-lg">
-                            <span class="input-group-text">
-                                <i class="fas fa-envelope"></i>
-                            </span>
-                            {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else ""), placeholder="Enter your email address") }}
-                        </div>
+                        {{ form.email.label(class="form-label") }}
+                        {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else "")) }}
                         {% if form.email.errors %}
-                            <div class="text-danger small mt-1">
+                            <div class="invalid-feedback">
                                 {% for error in form.email.errors %}
                                     {{ error }}
                                 {% endfor %}
                             </div>
                         {% endif %}
                     </div>
-
+                    
                     <div class="mb-3">
-                        <div class="input-group input-group-lg">
-                            <span class="input-group-text">
-                                <i class="fas fa-lock"></i>
-                            </span>
-                            {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""), placeholder="Create a secure password") }}
-                        </div>
+                        {{ form.password.label(class="form-label") }}
+                        {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else "")) }}
                         {% if form.password.errors %}
-                            <div class="text-danger small mt-1">
+                            <div class="invalid-feedback">
                                 {% for error in form.password.errors %}
                                     {{ error }}
                                 {% endfor %}
                             </div>
                         {% endif %}
-                        <div class="form-text">
-                            <small><i class="fas fa-shield-alt"></i> Password must be at least 6 characters long</small>
-                        </div>
+                        <div class="form-text">Minimum 6 characters required</div>
                     </div>
-
-                    <div class="mb-4">
-                        <div class="input-group input-group-lg">
-                            <span class="input-group-text">
-                                <i class="fas fa-lock"></i>
-                            </span>
-                            {{ form.confirm_password(class="form-control" + (" is-invalid" if form.confirm_password.errors else ""), placeholder="Confirm your password") }}
-                        </div>
-                        {% if form.confirm_password.errors %}
-                            <div class="text-danger small mt-1">
-                                {% for error in form.confirm_password.errors %}
-                                    {{ error }}
-                                {% endfor %}
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <div class="d-grid mb-3">
-                        <button type="submit" class="btn btn-primary btn-lg">
-                            <i class="fas fa-user-plus me-2"></i>Create Account
+                    
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-user-plus"></i> Create Account
                         </button>
                     </div>
                 </form>
-
-                <!-- Terms Notice -->
-                <div class="text-center mb-3">
-                    <small class="text-muted">
-                        By creating an account, you agree to our Terms of Service and Privacy Policy
-                    </small>
-                </div>
-
-                <!-- Divider -->
-                <hr class="my-4">
-
-                <!-- Login Link -->
-                <div class="text-center">
-                    <p class="mb-2">Already have an account?</p>
-                    <a href="{{ url_for('login') }}" class="btn btn-outline-primary">
-                        <i class="fas fa-sign-in-alt me-2"></i>Sign In Instead
-                    </a>
-                </div>
+            </div>
+            
+            <div class="card-footer text-center">
+                <p class="mb-0">
+                    Already have an account? 
+                    <a href="{{ url_for('main.login') }}" class="text-decoration-none">Login here</a>
+                </p>
             </div>
         </div>
-    </div>
-</div>
-
-<!-- Benefits Section -->
-<div class="row mt-5">
-    <div class="col-12">
-        <h3 class="text-center mb-4">What You'll Get</h3>
-    </div>
-    
-    <div class="col-md-3 col-sm-6 text-center mb-4">
-        <div class="display-6 text-success mb-3">
-            <i class="fas fa-search-location"></i>
-        </div>
-        <h6>Find Parking</h6>
-        <p class="text-muted small">Discover available parking spots near your destination</p>
-    </div>
-    
-    <div class="col-md-3 col-sm-6 text-center mb-4">
-        <div class="display-6 text-info mb-3">
-            <i class="fas fa-calendar-check"></i>
-        </div>
-        <h6>Book Instantly</h6>
-        <p class="text-muted small">Reserve your parking spot with just a few clicks</p>
-    </div>
-    
-    <div class="col-md-3 col-sm-6 text-center mb-4">
-        <div class="display-6 text-warning mb-3">
-            <i class="fas fa-chart-line"></i>
-        </div>
-        <h6>Track History</h6>
-        <p class="text-muted small">Monitor your parking sessions and expenses</p>
-    </div>
-    
-    <div class="col-md-3 col-sm-6 text-center mb-4">
-        <div class="display-6 text-danger mb-3">
-            <i class="fas fa-headset"></i>
-        </div>
-        <h6>24/7 Support</h6>
-        <p class="text-muted small">Get help whenever you need it</p>
     </div>
 </div>
 {% endblock %}

@@ -48,7 +48,7 @@ def get_dashboard_stats():
     occupied_spots = ParkingSpot.query.filter_by(status='0').count()
     available_spots = ParkingSpot.query.filter_by(status='A').count()
     total_users = User.query.filter_by(role='user').count()
-    active_reservations = Reservation.query.filter_by(Reservation.leaving_timestamp.is_(None)).count()
+    active_reservations = Reservation.query.filter(Reservation.leaving_timestamp.is_(None)).count()
 
     return {
         'total_lots': total_lots,

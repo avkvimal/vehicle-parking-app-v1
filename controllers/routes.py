@@ -1,4 +1,4 @@
-# import modules
+"""# import modules
 from flask import session 
 
 from forms.forms import LoginForm, RegistrationForm, ParkingLotForm, BookParkingForm  
@@ -9,9 +9,29 @@ from flask import render_template, request, redirect, url_for, flash
 from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime
 
-from app import app, db
+#from app import app, db
+# Above remov'd for circular import error and fowing two lines are added
+from flask import current_app
+from controllers.extensions import db
+
 from models.models import User, ParkingLot, ParkingSpot, Reservation
 from controllers.utils import (allocate_parking_spot, release_parking_spot, get_dashboard_stats, get_user_dashboard_stats, create_parking_spots_for_lot, format_duration)
+"""
+
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session
+from werkzeug.security import check_password_hash, generate_password_hash
+from datetime import datetime
+
+from controllers.extensions import db  # Import db from extensions, not from app
+from models.models import User, ParkingLot, ParkingSpot, Reservation
+from controllers.utils import (allocate_parking_spot, release_parking_spot, 
+                              get_dashboard_stats, get_user_dashboard_stats, 
+                              create_parking_spots_for_lot, format_duration)
+from forms.forms import LoginForm, RegistrationForm, ParkingLotForm, BookParkingForm
+
+# Create a Blueprint instead of using app directly
+main = Blueprint('main', __name__)
+
 
 # Decorator required login
 def login_required(f):
@@ -19,7 +39,7 @@ def login_required(f):
     def decorated_function(*args, **kwargs):
         if 'user_id' not in session:
             flash('Please log in to access this page.', 'warning')
-            return redirect(url_for('login'))
+            return redirect(url_for('main.login'))
         return f(*args, **kwargs)
     decorated_function.__name__ = f.__name__
     return decorated_function
@@ -30,17 +50,17 @@ def admin_required(f):
     def decorated_function(*args, **kwargs):
         if 'user_id' not in session:
             flash('Please log in to access this page.', 'warning')
-            return redirect(url_for('login'))
+            return redirect(url_for('main.login'))
         
         user = User.query.get(session['user_id'])
         if not user or not user.is_admin():
             flash('Admin access required.', 'danger')
-            return redirect(url_for('user_dashboard'))
+            return redirect(url_for('main.user_dashboard'))
         return f(*args, **kwargs)
     decorated_function.__name__ = f.__name__
     return decorated_function
 
-@app.route('/')
+@main.route('/')
 def index():
     """Render the home page"""
     total_lots = ParkingLot.query.count()
@@ -52,20 +72,20 @@ def index():
                            total_spots=total_spots,
                            available_spots=available_spots)
 
-@app.route('/login', methods=['GET', 'POST'])
+@main.route('/login', methods=['GET', 'POST'])
 def login():
     """User login"""
     if 'user_id' in session:
         user = User.query.get(session['user_id'])
         if user and user.is_admin():
-            return redirect(url_for('admin_dashboard'))
-        return redirect(url_for('user_dashboard'))
+            return redirect(url_for('main.admin_dashboard'))
+        return redirect(url_for('main.user_dashboard'))
     
     form = LoginForm()
     if form.validate_on_submit():
         user = User.query.filter_by(username=form.username.data).first()
         
-        if user and check_password_hash(user.password, form.password.data):
+        if user and check_password_hash(user.password_hash, form.password.data):
             session['user_id'] = user.id
             session['username'] = user.username
             session['role'] = user.role
@@ -73,27 +93,27 @@ def login():
             flash(f'Welcome back, {user.name}!', 'success')
 
             if user.is_admin():
-                return redirect(url_for('admin_dashboard'))
-            return redirect(url_for('user_dashboard'))
+                return redirect(url_for('main.admin_dashboard'))
+            return redirect(url_for('main.user_dashboard'))
         else:
             flash('Invalid username or password.', 'danger')
     
     return render_template('login.html', form=form)
 
-@app.route('/register', methods=['GET', 'POST'])
+@main.route('/register', methods=['GET', 'POST'])
 def register():
     """User registration"""
     
     if 'user_id' in session:
         flash('You are already logged in.', 'warning')
-        return redirect(url_for('user_dashboard'))
+        return redirect(url_for('main.user_dashboard'))
     
     form = RegistrationForm()
     if form.validate_on_submit():
         existing_user = User.query.filter_by(username=form.username.data).first()
         if existing_user:
             flash('Username already exists. Please choose a different one.', 'danger')
-            return redirect(url_for('register'))
+            return redirect(url_for('main.register'))
         
         new_user = User(
             username=form.username.data,
@@ -109,19 +129,19 @@ def register():
         db.session.commit()
         
         flash('Registration successful! You can now log in.', 'success')
-        return redirect(url_for('login'))
+        return redirect(url_for('main.login'))
     
     return render_template('register_new.html', form=form)
 
-@app.route('/logout')
+@main.route('/logout')
 def logout():
     """User logout"""
     session.clear()
     flash('You have been logged out.', 'info')
-    return redirect(url_for('index'))
+    return redirect(url_for('main.index'))
 
 # Admin Dashboard
-@app.route('/admin/dashboard')
+@main.route('/admin/dashboard')
 @admin_required
 def admin_dashboard():
     """Render admin dashboard with statistics"""
@@ -130,14 +150,22 @@ def admin_dashboard():
 
     return render_template('admin_dashboard.html', stats=stats, recent_reservations=recent_reservations, format_duration=format_duration)
 
-@app.route('/admin/lots')
+@main.route('/admin/lots')
 @admin_required
 def manage_lots():
     """Render parking lots management page"""
     lots = ParkingLot.query.all()
+    
+    # Add available spots count to each lot
+    for lot in lots:
+        lot.available_spots_count = ParkingSpot.query.filter_by(
+            lot_id=lot.id, 
+            status='A'
+        ).count()
+    
     return render_template('manage_lots.html', lots=lots)
 
-@app.route('/admin/lots/new', methods=['GET', 'POST'])
+@main.route('/admin/lots/new', methods=['GET', 'POST'])
 @admin_required
 def new_lot():
     """Create a new parking lot"""
@@ -160,10 +188,10 @@ def new_lot():
         # Create parking spots for the new lot
         create_parking_spots_for_lot(lot.id, lot.maximum_number_of_spots)
         flash('New parking lot created successfully!', 'success')
-        return redirect(url_for('manage_lots'))
+        return redirect(url_for('main.manage_lots'))
     return render_template('new_lot.html', form=form, lots=ParkingLot.query.all())
 
-@app.route('/admin/lots/<int:lot_id>/edit', methods=['GET', 'POST'])
+@main.route('/admin/lots/<int:lot_id>/edit', methods=['GET', 'POST'])
 @admin_required
 def edit_lot(lot_id):
     """Edit an existing parking lot"""
@@ -203,11 +231,11 @@ def edit_lot(lot_id):
                 db.session.delete(spot)
         db.session.commit()
         flash('Parking lot updated successfully!', 'success')
-        return redirect(url_for('manage_lots'))
+        return redirect(url_for('main.manage_lots'))
     
     return render_template('manage_lots.html', form=form, lots=ParkingLot.query.all(), editing=lot)
 
-@app.route('/admin/lots/<int:lot_id>/delete', methods=['POST'])
+@main.route('/admin/lots/<int:lot_id>/delete', methods=['POST'])
 @admin_required
 def delete_lot(lot_id):
     """Delete a parking lot"""
@@ -217,21 +245,21 @@ def delete_lot(lot_id):
     occupied_spots = ParkingSpot.query.filter_by(lot_id=lot.id, status='O').count()
     if occupied_spots > 0:
         flash('Cannot delete lot with occupied spots.', 'danger')
-        return redirect(url_for('manage_lots'))
+        return redirect(url_for('main.manage_lots'))
     
     db.session.delete(lot)
     db.session.commit()
     flash('Parking lot deleted successfully!', 'success')
-    return redirect(url_for('manage_lots'))
+    return redirect(url_for('main.manage_lots'))
 
-@app.route('/admin/spots')
+@main.route('/admin/spots')
 @admin_required
 def parking_spots():
     """Render parking spots management page"""
     spots = ParkingSpot.query.all()
     return render_template('parking_spots.html', spots=spots)
 
-@app.route('/admin/users')
+@main.route('/admin/users')
 @admin_required
 def admin_users():
     """Render user management page"""
@@ -239,26 +267,26 @@ def admin_users():
     return render_template('admin_dashboard.html', users=users, view='users')
 
 # User Dashboard
-@app.route('/user/dashboard')
+@main.route('/user/dashboard')
 @login_required
 def user_dashboard():
     """Render user dashboard"""
     user = User.query.get(session['user_id'])
     if user.is_admin():
-        return redirect(url_for('admin_dashboard'))
+        return redirect(url_for('main.admin_dashboard'))
     stats = get_user_dashboard_stats(user.id)
-    recent_reservations = Reservation.query.filter_by(user_id=user.id).order_by(Reservation.parking_timestamp.desc()).limit(5).all
+    recent_reservations = Reservation.query.filter_by(user_id=user.id).order_by(Reservation.parking_timestamp.desc()).limit(5).all()
     active_reservations = Reservation.query.filter_by(user_id=user.id, leaving_timestamp=None).first()
 
     return render_template('user_dashboard.html', user=user, stats=stats, recent_reservations=recent_reservations, active_reservations=active_reservations, format_duration=format_duration)
 
-@app.route('/user/booking', methods=['GET', 'POST'])
+@main.route('/user/booking', methods=['GET', 'POST'])
 @login_required
 def book_parking():
     """Book a parking spot"""
     user = User.query.get(session['user_id'])
     if user.is_admin():
-        return redirect(url_for('admin_dashboard'))
+        return redirect(url_for('main.admin_dashboard'))
     
     # Check if user has an active reservation
     active_reservation = Reservation.query.filter_by(user_id=user.id, leaving_timestamp=None).first()
@@ -269,7 +297,7 @@ def book_parking():
         spot = allocate_parking_spot(form.lot_id.data)
         if not spot:
             flash('No available parking spots in the selected lot.', 'danger')
-            return redirect(url_for('book_parking'))
+            return redirect(url_for('main.book_parking'))
         
         # Create a new reservation
         reservation = Reservation(
@@ -282,7 +310,7 @@ def book_parking():
         db.session.commit()
 
         flash(f'Parking spot {spot.spot_number} booked successfully!', 'success')
-        return redirect(url_for('user_dashboard'))
+        return redirect(url_for('main.user_dashboard'))
     
     # Get lots with available spots for the display
     lots = ParkingLot.query.all()
@@ -290,7 +318,7 @@ def book_parking():
 
     return render_template('book_parking.html', user=user, booking_form=form, active_reservation=active_reservation, lots=available_lots)
 
-@app.route('/user/release/<int:reservation_id>')
+@main.route('/user/release/<int:reservation_id>')
 @login_required
 def release_parking(reservation_id):
     """Release a booked parking spot"""
@@ -300,12 +328,12 @@ def release_parking(reservation_id):
     # Check if the reservation belongs to the user
     if reservation.user_id != user.id:
         flash('You can only release your own reservations.', 'danger')
-        return redirect(url_for('user_dashboard'))
+        return redirect(url_for('main.user_dashboard'))
     
     # Release the parking spot
     if reservation.leaving_timestamp:
         flash('This reservation has already been released.', 'info')
-        return redirect(url_for('user_dashboard'))
+        return redirect(url_for('main.user_dashboard'))
     
     updated_reservation, error = release_parking_spot(reservation.spot_id)
 
@@ -314,10 +342,10 @@ def release_parking(reservation_id):
     else:
         flash(f'Parking released successfully! Total cost: ₹{updated_reservation.parking_cost:.2f}', 'success')
     
-    return redirect(url_for('user_dashboard'))
+    return redirect(url_for('main.user_dashboard'))
 
 # User Profile
-@app.route('/user/profile')
+@main.route('/user/profile')
 @login_required
 def user_profile():
     """Render user profile page"""
@@ -326,12 +354,12 @@ def user_profile():
     return render_template('user_profile.html', user=user, reservations=all_reservations, format_duration=format_duration)
 
 # Error handling
-@app.errorhandler(404)
+@main.errorhandler(404)
 def page_not_found(error):
     """Handle 404 errors"""
     return render_template('base.html', error='Page not found'), 404
 
-@app.errorhandler(500)
+@main.errorhandler(500)
 def internal_error(error):
     """Handle 500 errors"""
     db.session.rollback()

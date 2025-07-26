@@ -16,24 +16,24 @@
                 
                 {% if not session.user_id %}
                     <div class="d-grid gap-2 d-md-flex justify-content-md-center">
-                        <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg me-md-2">
+                        <a href="{{ url_for('main.register') }}" class="btn btn-primary btn-lg me-md-2">
                             <i class="fas fa-user-plus"></i> Get Started
                         </a>
-                        <a href="{{ url_for('login') }}" class="btn btn-outline-secondary btn-lg">
+                        <a href="{{ url_for('main.login') }}" class="btn btn-outline-secondary btn-lg">
                             <i class="fas fa-sign-in-alt"></i> Login
                         </a>
                     </div>
                 {% else %}
                     <div class="d-grid gap-2 d-md-flex justify-content-md-center">
                         {% if session.role == 'admin' %}
-                            <a href="{{ url_for('admin_dashboard') }}" class="btn btn-primary btn-lg">
+                            <a href="{{ url_for('main.admin_dashboard') }}" class="btn btn-primary btn-lg">
                                 <i class="fas fa-tachometer-alt"></i> Admin Dashboard
                             </a>
                         {% else %}
-                            <a href="{{ url_for('user_dashboard') }}" class="btn btn-primary btn-lg me-md-2">
+                            <a href="{{ url_for('main.user_dashboard') }}" class="btn btn-primary btn-lg me-md-2">
                                 <i class="fas fa-tachometer-alt"></i> My Dashboard
                             </a>
-                            <a href="{{ url_for('book_parking') }}" class="btn btn-success btn-lg">
+                            <a href="{{ url_for('main.book_parking') }}" class="btn btn-success btn-lg">
                                 <i class="fas fa-plus"></i> Book Parking
                             </a>
                         {% endif %}
@@ -139,7 +139,7 @@
         <div class="card-body py-5">
             <h3 class="text-white mb-3">Ready to get started?</h3>
             <p class="text-white-50 mb-4">Join thousands of users who trust Thānundi for their parking needs.</p>
-            <a href="{{ url_for('register') }}" class="btn btn-light btn-lg">
+            <a href="{{ url_for('main.register') }}" class="btn btn-light btn-lg">
                 <i class="fas fa-user-plus"></i> Sign Up Now
             </a>
         </div>

@@ -5,19 +5,19 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>{% block title %}Thānundi{% endblock %}</title>
         <!-- Bootstrap CSS-->
-        <link herf="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
         <!-- Font Awesome for icons-->
-        <link herf="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+        <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
         <!-- Chart.js for analytics -->
         <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
         <!-- Custom CSS -->
-        <link herf="{{ url_for('static', filename='style.css')}}" rel="stylesheet">
+        <link href="{{ url_for('static', filename='style.css') }}" rel="stylesheet">
     </head>
     <body>
         <!-- Navigation -->
         <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
             <div class="container-fluid">
-                <a class="navbar-brand" href="{{ url_for('index') }}">
+                <a class="navbar-brand" href="{{ url_for('main.index') }}">
                     <i class="fas fa-car"></i> Thānundi
                 </a>
 
@@ -28,58 +28,59 @@
                 <div class="collapse navbar-collapse" id="navbarNav">
                     <ul class="navbar-nav me-auto">
                         <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('index')}}">Home</a>
+                            <a class="nav-link" href="{{ url_for('main.index') }}">Home</a>
                         </li>
 
                         {% if session.user_id %}
-                            {% if session.is_admin %}
-                                <li class="nav-item>
-                                    <a class="nav-link" herf="{{ url_for('admin_dashboard') }}">Dashboard</a>
+                            {% if session.role == 'admin' %}
+                                <li class="nav-item">
+                                    <a class="nav-link" href="{{ url_for('main.admin_dashboard') }}">Dashboard</a>
                                 </li>
                                 <li class="nav-item">
-                                    <a class="nav-link" href="{{ url_for('manage_los')}}">Manage Lots</a> 
-                                </li>
-                                <li class="nav-items">
-                                    <a class=""nav-link" href="{{ url_for('parking_spots')}}">Parking Spots</a>
-                                </li>
-                            {% else }
-                                <li class="nav-item">
-                                    <a class="nav-link" href="{{ url_for('user_dashboard') }}">Dashboard</a>
+                                    <a class="nav-link" href="{{ url_for('main.manage_lots') }}">Manage Lots</a> 
                                 </li>
                                 <li class="nav-item">
-                                    <a class="nav-link" href="{{ url_for('user_profile') }}">My Profile</a>
-                                </li>
-                            {% endif %}
-                        </ul>
-
-                        <ul class=""navbar-nav">
-                            {% if session.user_id %}
-                                <li class="nav-item" dropdown>
-                                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                                        <i class="fas fa-user"></i> {{ session.username}}
-                                    </a>
-                                    <ul class = "dropdown-menu">
-                                        {% if session .role != 'admin' %}
-                                            <li>
-                                                <a class="dropdown-item" href="{{ url_for('user_profile') }}">Profile</a>
-                                            </li>
-                                        {% endif %}
-                                        <li><hr class="dropdown-divider"></li>
-                                        <li><a class="dropdown-item" href="{{ url_for('logout') }}">Logout</a></li>
-                                    </ul>
+                                    <a class="nav-link" href="{{ url_for('main.parking_spots') }}">Parking Spots</a>
                                 </li>
                             {% else %}
                                 <li class="nav-item">
-                                    <a class="nav-link" href="{{ url_for('login') }}">Login</a>
+                                    <a class="nav-link" href="{{ url_for('main.user_dashboard') }}">Dashboard</a>
                                 </li>
                                 <li class="nav-item">
-                                    <a class="nav-link" href="{{ url_for('register') }}">Register</a>
+                                    <a class="nav-link" href="{{ url_for('main.user_profile') }}">My Profile</a>
                                 </li>
                             {% endif %}
-                        </ul>
-                    </div>
+                        {% endif %}
+                    </ul>
+
+                    <ul class="navbar-nav">
+                        {% if session.user_id %}
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                                    <i class="fas fa-user"></i> {{ session.username }}
+                                </a>
+                                <ul class="dropdown-menu">
+                                    {% if session.role != 'admin' %}
+                                        <li>
+                                            <a class="dropdown-item" href="{{ url_for('main.user_profile') }}">Profile</a>
+                                        </li>
+                                    {% endif %}
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item" href="{{ url_for('main.logout') }}">Logout</a></li>
+                                </ul>
+                            </li>
+                        {% else %}
+                            <li class="nav-item">
+                                <a class="nav-link" href="{{ url_for('main.login') }}">Login</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="{{ url_for('main.register') }}">Register</a>
+                            </li>
+                        {% endif %}
+                    </ul>
                 </div>
-            </nav>
+            </div>
+        </nav>
 
         <!-- Flash Messages -->
         {% with messages = get_flashed_messages(with_categories=True) %}
@@ -88,7 +89,7 @@
                     {% for category, message in messages %}
                         <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
                             {{ message }}
-                            <button type="button" class="btn-close" data=-bs-dismiss="alert"></button>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                         </div>
                     {% endfor %}
                 </div>
@@ -96,16 +97,16 @@
         {% endwith %}
 
         <!-- Main Content -->
-         main class="container mt-4">
+        <main class="container mt-4">
             {% if error_message %}
-                <div class=""row justify-content-center">
+                <div class="row justify-content-center">
                     <div class="col-md-6">
                         <div class="card">
-                            <div class=""card-body text-center">
+                            <div class="card-body text-center">
                                 <i class="fas fa-exclamation-triangle fa-3x text-warning mb-3"></i>
                                 <h3>Oops!</h3>
-                                <p class=""text-muted">{{ error_message }}</p>
-                                <a herf="{{ url_for('index')}}" class=""btn btn-primary">Go Home</a>
+                                <p class="text-muted">{{ error_message }}</p>
+                                <a href="{{ url_for('main.index') }}" class="btn btn-primary">Go Home</a>
                             </div>
                         </div>
                     </div>
@@ -117,15 +118,15 @@
         </main>
 
         <!-- Footer -->
-         <footer class="bg-dark text-white py-4 mt-5">
-            <div class=""container">
-                <div class=""row">
+        <footer class="bg-dark text-white py-4 mt-5">
+            <div class="container">
+                <div class="row">
                     <div class="col-md-6">
-                        <h5><i class="fas fa-car"></i> Thanundi</h5>
+                        <h5><i class="fas fa-car"></i> Thānundi</h5>
                         <p class="text-muted">Smart parking solutions for modern cities.</p>
                     </div>
                     <div class="col-md-6 text-md-end">
-                        <p class=""text-muted">&copy; {{ current_year }} Thanundi. All rights reserved.</p>
+                        <p class="text-muted">&copy; 2025 Thānundi. All rights reserved.</p>
                     </div>
                 </div>
             </div>
@@ -137,11 +138,3 @@
         {% endblock %}
     </body>
 </html>
-{% set current_year = current_year() %}
-{% macro current_year() %}
-    {{ now().year }}
-{% endmacro %}
-{% set error_message = error_message() %}
-{% macro error_message() %}
-    {{ get_flashed_messages() | first }}
-{% endmacro %}
