@@ -40,7 +40,7 @@
                     </div>
                     <div class="col">
                         <div class="border rounded p-2">
-                            <strong class="text-warning">{{ lot.get_occupied_spots_count() }}</strong>
+                            <strong class="text-warning">{{ lot.occupied_spots_count }}</strong>
                             <br><small class="text-muted">Occupied</small>
                         </div>
                     </div>
@@ -52,15 +52,15 @@
                             onclick="editLot({{ lot.id }}, '{{ lot.prime_location_name }}', '{{ lot.address }}', '{{ lot.pin_code }}', {{ lot.price_per_hour }}, {{ lot.maximum_number_of_spots }})">
                         <i class="fas fa-edit"></i> Edit
                     </button>
-                    <form method="POST" action="{{ url_for('delete_lot', lot_id=lot.id) }}" class="d-inline">
+                    <form method="POST" action="{{ url_for('main.delete_lot', lot_id=lot.id) }}" class="d-inline">
                         <button type="submit" class="btn btn-outline-danger btn-sm"
                                 onclick="return confirm('Are you sure you want to delete this parking lot?')"
-                                {{ 'disabled' if lot.get_occupied_spots_count() > 0 else '' }}>
+                                {{ 'disabled' if lot.occupied_spots_count > 0 else '' }}>
                             <i class="fas fa-trash"></i> Delete
                         </button>
                     </form>
                 </div>
-                {% if lot.get_occupied_spots_count() > 0 %}
+                {% if lot.occupied_spots_count > 0 %}
                     <small class="text-muted d-block mt-1">
                         <i class="fas fa-info-circle"></i> Cannot delete lot with occupied spots
                     </small>
@@ -95,7 +95,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             
-            <form method="POST" id="lotForm" action="{{ url_for('new_lot') }}">
+            <form method="POST" id="lotForm" action="{{ url_for('main.new_lot') }}">
                 <div class="modal-body">
                     {{ form.hidden_tag() if form else '' }}
                     
@@ -162,7 +162,7 @@ function editLot(id, name, address, pinCode, price, maxSpots) {
 // Reset modal when closed
 document.getElementById('lotModal').addEventListener('hidden.bs.modal', function() {
     document.getElementById('lotModalTitle').innerHTML = '<i class="fas fa-plus"></i> Add New Parking Lot';
-    document.getElementById('lotForm').action = '{{ url_for("new_lot") }}';
+    document.getElementById('lotForm').action = '{{ url_for("main.new_lot") }}';
     document.getElementById('lotSubmitBtn').innerHTML = '<i class="fas fa-save"></i> Save Parking Lot';
     document.getElementById('lotForm').reset();
 });

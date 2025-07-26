@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block title %}Add New Parking Lot - Vehicle Parking App{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-plus-circle"></i> Add New Parking Lot
+                </h4>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            {{ form.parking_lot_id.label(class="form-label") }}
+                            {{ form.parking_lot_id(class="form-control" + (" is-invalid" if form.parking_lot_id.errors else "")) }}
+                            {% if form.parking_lot_id.errors %}
+                                <div class="invalid-feedback">
+                                    {% for error in form.parking_lot_id.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            {{ form.prime_location_name.label(class="form-label") }}
+                            {{ form.prime_location_name(class="form-control" + (" is-invalid" if form.prime_location_name.errors else "")) }}
+                            {% if form.prime_location_name.errors %}
+                                <div class="invalid-feedback">
+                                    {% for error in form.prime_location_name.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.address.label(class="form-label") }}
+                        {{ form.address(class="form-control" + (" is-invalid" if form.address.errors else "")) }}
+                        {% if form.address.errors %}
+                            <div class="invalid-feedback">
+                                {% for error in form.address.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            {{ form.pin_code.label(class="form-label") }}
+                            {{ form.pin_code(class="form-control" + (" is-invalid" if form.pin_code.errors else "")) }}
+                            {% if form.pin_code.errors %}
+                                <div class="invalid-feedback">
+                                    {% for error in form.pin_code.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-4 mb-3">
+                            {{ form.latitude.label(class="form-label") }}
+                            {{ form.latitude(class="form-control" + (" is-invalid" if form.latitude.errors else ""), step="any") }}
+                            {% if form.latitude.errors %}
+                                <div class="invalid-feedback">
+                                    {% for error in form.latitude.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-4 mb-3">
+                            {{ form.longitude.label(class="form-label") }}
+                            {{ form.longitude(class="form-control" + (" is-invalid" if form.longitude.errors else ""), step="any") }}
+                            {% if form.longitude.errors %}
+                                <div class="invalid-feedback">
+                                    {% for error in form.longitude.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            {{ form.price_per_hour.label(class="form-label") }}
+                            {{ form.price_per_hour(class="form-control" + (" is-invalid" if form.price_per_hour.errors else ""), step="any") }}
+                            {% if form.price_per_hour.errors %}
+                                <div class="invalid-feedback">
+                                    {% for error in form.price_per_hour.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-4 mb-3">
+                            {{ form.maximum_number_of_spots.label(class="form-label") }}
+                            {{ form.maximum_number_of_spots(class="form-control" + (" is-invalid" if form.maximum_number_of_spots.errors else "")) }}
+                            {% if form.maximum_number_of_spots.errors %}
+                                <div class="invalid-feedback">
+                                    {% for error in form.maximum_number_of_spots.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-4 mb-3">
+                            {{ form.floors.label(class="form-label") }}
+                            {{ form.floors(class="form-control" + (" is-invalid" if form.floors.errors else "")) }}
+                            {% if form.floors.errors %}
+                                <div class="invalid-feedback">
+                                    {% for error in form.floors.errors %}
+                                        {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('main.manage_lots') }}" class="btn btn-secondary me-md-2">
+                            <i class="fas fa-arrow-left"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Create Parking Lot
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Display existing lots for reference -->
+{% if lots %}
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Existing Parking Lots</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Location</th>
+                                <th>Price/Hour</th>
+                                <th>Capacity</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for lot in lots %}
+                            <tr>
+                                <td>{{ lot.parking_lot_id }}</td>
+                                <td>{{ lot.prime_location_name }}</td>
+                                <td>₹{{ lot.price_per_hour }}</td>
+                                <td>{{ lot.maximum_number_of_spots }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

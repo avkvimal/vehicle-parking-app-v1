@@ -48,7 +48,7 @@ class ParkingLot(db.Model):
     longitude = db.Column(db.Float, nullable=False)
     floors = db.Column(db.Integer, nullable=False)
     create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
-    def get_available_spot_count():
+    def available_spot_count(self):
         """Get count of available parking spots for this lot"""
         from models.models import ParkingSpot  # Import here to avoid circular import
         return ParkingSpot.query.filter_by(
@@ -63,11 +63,11 @@ class ParkingLot(db.Model):
         return f'<ParkingLot {self.prime_loaction_name}>'
     
     # Method for getting available parking spots
-    def get_available_spots(self):
+    def available_spots(self):
         return ParkingSpot.query.filter_by(lot_id=self.id, status='A').count()
     
     # Method for getting occupied parking spots
-    def get_occupied_spots(self):
+    def occupied_spots(self):
         return ParkingSpot.query.filter_by(lot_id=self.id, status='O').count()
     
     # Method for getting all spots on a given floor

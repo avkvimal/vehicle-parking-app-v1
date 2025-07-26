@@ -156,12 +156,25 @@ def manage_lots():
     """Render parking lots management page"""
     lots = ParkingLot.query.all()
     
-    # Add available spots count to each lot
+    # Calculate counts for each lot and add as attributes
     for lot in lots:
+        # Calculate available spots
         lot.available_spots_count = ParkingSpot.query.filter_by(
             lot_id=lot.id, 
             status='A'
         ).count()
+        
+        # Calculate occupied spots
+        lot.occupied_spots_count = ParkingSpot.query.filter_by(
+            lot_id=lot.id, 
+            status='O'
+        ).count()
+        
+        # Calculate total spots
+        lot.total_spots_count = ParkingSpot.query.filter_by(
+            lot_id=lot.id
+        ).count()
+    
     
     return render_template('manage_lots.html', lots=lots)
 
@@ -172,6 +185,7 @@ def new_lot():
     form = ParkingLotForm()
     if form.validate_on_submit():
         lot = ParkingLot(
+            parking_lot_id=form.parking_lot_id.data,
             prime_location_name=form.prime_location_name.data,
             address=form.address.data,
             pin_code=form.pin_code.data,
@@ -179,7 +193,7 @@ def new_lot():
             maximum_number_of_spots=form.maximum_number_of_spots.data,
             latitude=form.latitude.data,
             longitude=form.longitude.data,
-            num_floors=form.num_floors.data
+            floors=form.floors.data
         )
 
         db.session.add(lot)
@@ -201,6 +215,7 @@ def edit_lot(lot_id):
     if form.validate_on_submit():
         orginal_spots = lot.maximum_number_of_spots
 
+        lot.parking_lot_id = form.parking_lot_id.data
         lot.prime_location_name = form.prime_location_name.data
         lot.address = form.address.data
         lot.pin_code = form.pin_code.data
@@ -208,7 +223,7 @@ def edit_lot(lot_id):
         lot.maximum_number_of_spots = form.maximum_number_of_spots.data
         lot.latitude = form.latitude.data
         lot.longitude = form.longitude.data
-        lot.num_floors = form.num_floors.data
+        lot.floors = form.floors.data
 
         # Handle changes in number of spots
         if lot.maximum_number_of_spots > orginal_spots:
@@ -232,8 +247,37 @@ def edit_lot(lot_id):
         db.session.commit()
         flash('Parking lot updated successfully!', 'success')
         return redirect(url_for('main.manage_lots'))
-    
-    return render_template('manage_lots.html', form=form, lots=ParkingLot.query.all(), editing=lot)
+    else:
+        # for debugging form validation errors
+        if form.errors:
+            for field, errors in form.errors.items():
+                for error in errors:
+                    flash(f'{field}: {error}', 'danger')
+                    
+        # Add count calculations before rendering template
+    lots = ParkingLot.query.all()
+    for lot_obj in lots:
+        # Calculate available spots
+        lot_obj.available_spots_count = ParkingSpot.query.filter_by(
+            lot_id=lot_obj.id, 
+            status='A'
+        ).count()
+        
+        # Calculate occupied spots
+        lot_obj.occupied_spots_count = ParkingSpot.query.filter_by(
+            lot_id=lot_obj.id, 
+            status='O'
+        ).count()
+        
+        # Calculate total spots
+        lot_obj.total_spots_count = ParkingSpot.query.filter_by(
+            lot_id=lot_obj.id
+        ).count()
+
+    return render_template('manage_lots.html', form=form, lots=lots, editing=lot)
+
+
+   #return render_template('manage_lots.html', form=form, lots=ParkingLot.query.all(), editing=lot)
 
 @main.route('/admin/lots/<int:lot_id>/delete', methods=['POST'])
 @admin_required

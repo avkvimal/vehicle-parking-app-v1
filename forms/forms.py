@@ -29,8 +29,8 @@ class RegistrationForm(FlaskForm):
         if user:
             raise ValidationError('Email already exists. Please choose a different one.')
     
-    def validate_phone_number(self, phone_number):
-        user = User.query.filter_by(phone_number=phone_number.data).first()
+    def validate_mobile(self, mobile):
+        user = User.query.filter_by(mobile=mobile.data).first()
         if user:
             raise ValidationError('Phone number already exists. Please choose a different one.')
 
@@ -52,7 +52,7 @@ class ManagerForm(FlaskForm):
         if user:
             raise ValidationError('Email already exists. Please choose a different one.')
     def validate_mobile(self, mobile):
-        user = User.query.filter_by(phone_number=mobile.data).first()
+        user = User.query.filter_by(mobile=mobile.data).first()
         if user:
             raise ValidationError('Mobile number already exists. Please choose a different one.')
 
@@ -74,26 +74,41 @@ class StaffForm(FlaskForm):
         if user:
             raise ValidationError('Email already exists. Please choose a different one.')
     def validate_mobile(self, mobile):
-        user = User.query.filter_by(phone_number=mobile.data).first()
+        user = User.query.filter_by(mobile=mobile.data).first()
         if user:
             raise ValidationError('Mobile number already exists. Please choose a different one.')
 
 # Parking Lot Form
 class ParkingLotForm(FlaskForm):
     parking_lot_id = StringField('Parking Lot ID', validators=[DataRequired(), Length(min=3, max=20)])
-    prime_location = StringField('Prime Location', validators=[DataRequired(), Length(max=200)])
+    prime_location_name = StringField('Prime Location', validators=[DataRequired(), Length(max=200)])
     address = StringField('Address', validators=[DataRequired(), Length(max=200)])
     pin_code = StringField('Pin Code', validators=[DataRequired(), Length(min=6, max=6)])
     latitude = FloatField('Latitude', validators=[DataRequired(), NumberRange(min=-90, max=90)])
     longitude = FloatField('Longitude', validators=[DataRequired(), NumberRange(min=-180, max=180)])
     price_per_hour = FloatField('Price per Hour (₹)', validators=[DataRequired(), NumberRange(min=1)])
-    maximum_number_of_slots = IntegerField('Capacity (Total Slots)', validators=[DataRequired(), NumberRange(min=1, max=1000)])
+    maximum_number_of_spots = IntegerField('Capacity (Total Slots)', validators=[DataRequired(), NumberRange(min=1, max=1000)])
     floors = IntegerField('Number of Floors', validators=[DataRequired(), NumberRange(min=1, max=10)])  # fixed typo: foors -> floors
 
     def validate_parking_lot_id(self, parking_lot_id):
         lot = ParkingLot.query.filter_by(parking_lot_id=parking_lot_id.data).first()
         if lot:
             raise ValidationError('Parking Lot ID already exists. Please choose a different one.')
+    
+def available_spots_count(self):
+        """Get count of available parking spots for this lot"""
+        from models.models import ParkingSpot
+        return ParkingSpot.query.filter_by(lot_id=self.id, status='A').count()
+    
+def occupied_spots_count(self):
+    #Get count of occupied parking spots for this lot
+    from models.models import ParkingSpot
+    return ParkingSpot.query.filter_by(lot_id=self.id, status='O').count()
+    
+def total_spots_count(self):
+    #Get total number of parking spots for this lot
+    from models.models import ParkingSpot
+    return ParkingSpot.query.filter_by(lot_id=self.id).count()
 
 # Book Parking Form
 class BookParkingForm(FlaskForm):
