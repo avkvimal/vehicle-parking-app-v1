@@ -1,32 +1,10 @@
-"""# import modules
-from flask import session 
-
-from forms.forms import LoginForm, RegistrationForm, ParkingLotForm, BookParkingForm  
-from controllers.utils import format_duration 
-
-
-from flask import render_template, request, redirect, url_for, flash
-from werkzeug.security import check_password_hash, generate_password_hash
-from datetime import datetime
-
-#from app import app, db
-# Above remov'd for circular import error and fowing two lines are added
-from flask import current_app
-from controllers.extensions import db
-
-from models.models import User, ParkingLot, ParkingSpot, Reservation
-from controllers.utils import (allocate_parking_spot, release_parking_spot, get_dashboard_stats, get_user_dashboard_stats, create_parking_spots_for_lot, format_duration)
-"""
-
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session
 from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime
 
 from controllers.extensions import db  # Import db from extensions, not from app
 from models.models import User, ParkingLot, ParkingSpot, Reservation
-from controllers.utils import (allocate_parking_spot, release_parking_spot, 
-                              get_dashboard_stats, get_user_dashboard_stats, 
-                              create_parking_spots_for_lot, format_duration)
+from controllers.utils import (allocate_parking_spot, release_parking_spot, get_dashboard_stats, get_user_dashboard_stats, create_parking_spots_for_lot, format_duration)
 from forms.forms import LoginForm, RegistrationForm, ParkingLotForm, BookParkingForm
 
 # Create a Blueprint instead of using app directly
@@ -103,7 +81,6 @@ def login():
             return redirect(url_for('main.user_dashboard'))
         else:
             flash('Invalid username or password.', 'danger')
-    
     return render_template('login.html', form=form)
 
 @main.route('/register', methods=['GET', 'POST'])
@@ -160,6 +137,7 @@ def admin_dashboard():
 @admin_required
 def manage_lots():
     """Render parking lots management page"""
+    form = ParkingLotForm()
     lots = ParkingLot.query.all()
     
     # Calculate counts for each lot and add as attributes
@@ -182,7 +160,7 @@ def manage_lots():
         ).count()
     
     
-    return render_template('manage_lots.html', lots=lots)
+    return render_template('manage_lots.html', lots=lots, form=form)
 
 @main.route('/admin/lots/new', methods=['GET', 'POST'])
 @admin_required
@@ -341,6 +319,10 @@ def user_dashboard():
 def book_parking():
     """Book a parking spot"""
     user = User.query.get(session['user_id'])
+    if not user:
+        flash('User not found. Please log in again.', 'danger')
+        session.clear()
+        return redirect(url_for('main.login'))
     if user.is_admin():
         return redirect(url_for('main.admin_dashboard'))
     
@@ -370,9 +352,9 @@ def book_parking():
     
     # Get lots with available spots for the display
     lots = ParkingLot.query.all()
-    available_lots = [lot for lot in lots if lot.get_available_spots() > 0]
+    available_lots = [lot for lot in lots if lot.available_spots() > 0]
 
-    return render_template('book_parking.html', user=user, booking_form=form, active_reservation=active_reservation, lots=available_lots)
+    return render_template('book_parking.html', user=user, form=form, active_reservation=active_reservation, lots=available_lots)
 
 @main.route('/user/release/<int:reservation_id>')
 @login_required

@@ -20,7 +20,7 @@
             <strong>Spot:</strong> {{ active_reservation.parking_spot.spot_number }} 
             at {{ active_reservation.parking_spot.parking_lot.prime_location_name }}
         </div>
-        <a href="{{ url_for('release_parking', reservation_id=active_reservation.id) }}" 
+        <a href="{{ url_for('main.release_parking', reservation_id=active_reservation.id) }}" 
            class="btn btn-warning btn-sm"
            onclick="return confirm('Are you sure you want to release this parking spot?')">
             <i class="fas fa-sign-out-alt"></i> Release Spot
@@ -31,40 +31,36 @@
 
 <!-- Booking Form -->
 <div class="row">
-    <div class="col-lg-8">
+    <div class="col-lg-8 mb-4">
         <div class="card">
             <div class="card-header">
                 <h5 class="mb-0"><i class="fas fa-car"></i> Select Parking Location</h5>
             </div>
             <div class="card-body">
-                <form method="POST">
-                    {{ booking_form.hidden_tag() }}
+                <form method="POST" action="{{ url_for('main.book_parking') }}">
+                    {{ form.hidden_tag() }}
                     
                     <!-- Available Parking Lots -->
                     <div class="mb-4">
                         <label class="form-label fw-bold">Available Parking Lots</label>
-                        {% if booking_form.lot_id.choices %}
+                        {% if form.lot_id.choices %}
                             <div class="row g-3">
-                                {% for lot_id, lot_info in booking_form.lot_id.choices %}
-                                    {% set lot = lots[loop.index0] if lots else none %}
+                                {% for lot in lots %}
                                     <div class="col-md-6">
-                                        <div class="card parking-lot-card" data-lot-id="{{ lot_id }}">
+                                        <div class="card parking-lot-card" data-lot-id="{{ lot.id }}">
                                             <div class="card-body">
                                                 <div class="form-check">
                                                     <input class="form-check-input" type="radio" 
-                                                           name="lot_id" value="{{ lot_id }}" id="lot_{{ lot_id }}">
-                                                    <label class="form-check-label w-100" for="lot_{{ lot_id }}">
+                                                        name="lot_id" value="{{ lot.id }}" id="lot_{{ lot.id }}">
+                                                    <label class="form-check-label w-100" for="lot_{{ lot.id }}">
                                                         <div class="d-flex justify-content-between align-items-start">
                                                             <div>
-                                                                <h6 class="mb-1">{{ lot_info.split(' - ')[0] }}</h6>
-                                                                <small class="text-muted">
-                                                                    {{ lot_info.split('(')[1].split(')')[0] if '(' in lot_info else 'No info' }}
-                                                                </small>
+                                                                <h6 class="mb-1">{{ lot.prime_location_name }}</h6>
+                                                                <small class="text-muted">{{ lot.address }}</small>
                                                             </div>
                                                             <div class="text-end">
-                                                                <div class="badge bg-success">
-                                                                    {{ lot_info.split('₹')[1].split('/')[0] if '₹' in lot_info else '0' }}₹/hr
-                                                                </div>
+                                                                <div class="badge bg-success">₹{{ lot.price_per_hour }}/hr</div>
+                                                                <small class="text-muted d-block">{{ lot.available_spots_count }} spots</small>
                                                             </div>
                                                         </div>
                                                     </label>
@@ -85,11 +81,11 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                {{ booking_form.vehicle_number.label(class="form-label fw-bold") }}
-                                {{ booking_form.vehicle_number(class="form-control", placeholder="e.g., KA01AB1234") }}
-                                {% if booking_form.vehicle_number.errors %}
+                                {{ form.vehicle_number.label(class="form-label fw-bold") }}
+                                {{ form.vehicle_number(class="form-control", placeholder="e.g., TN01AB1234") }}
+                                {% if form.vehicle_number.errors %}
                                     <div class="invalid-feedback d-block">
-                                        {% for error in booking_form.vehicle_number.errors %}
+                                        {% for error in form.vehicle_number.errors %}
                                             {{ error }}
                                         {% endfor %}
                                     </div>
@@ -100,7 +96,7 @@
 
                     <!-- Action Buttons -->
                     <div class="d-flex gap-2">
-                        {% if booking_form.lot_id.choices %}
+                        {% if form.lot_id.choices %}
                             <button type="submit" class="btn btn-primary">
                                 <i class="fas fa-car"></i> Book Parking Spot
                             </button>

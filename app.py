@@ -55,15 +55,29 @@ def create_admin_user():
             mobile='9876543210',
             email='admin@thanundi.com',
             password_hash=generate_password_hash('admin123'),
-            address='Admin Address',
-            pin_code='123456',  # ← Add a valid PIN code
+            address='Administrator, Thānundi, Chennai-01',
+            pin_code='600001',  
             role='admin',
+            create_at=datetime.now(timezone.utc)
+        )
+    demo = User.query.filter_by(username='demo').first()
+    if not demo:
+        demo = User(
+            username='demo',
+            name='Demo User',
+            mobile='0123456789',
+            email='demo@thanundi.com',
+            password_hash=generate_password_hash('demo123'),
+            address='Demo User, Thānundi, Chennai-01',
+            pin_code='600001',  
+            role='user',
             create_at=datetime.now(timezone.utc)
         )
 
         db.session.add(admin)
+        db.session.add(demo)
         db.session.commit()
-        logging.info("Default adminuser created: username=admin, password=admin123")
+        logging.info("Default adminuser created: username=admin, password=admin123 \n Default demouser created: username=demo, password=demo123")
         
 # Sample Parking Lot Creation Helper
 def create_sample_parking_lots():
