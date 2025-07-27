@@ -17,7 +17,7 @@
                 </div>
 
                 <!-- Registration Form -->
-                <form method="POST">
+                <form method="POST" action="{{ url_for('main.register') }}">
                     {{ form.hidden_tag() }}
                     
                     <div class="mb-3">
@@ -50,9 +50,6 @@
                                 {% endfor %}
                             </div>
                         {% endif %}
-                        <div class="form-text">
-                            <small><i class="fas fa-info-circle"></i> Username must be at least 3 characters long</small>
-                        </div>
                     </div>
 
                     <div class="mb-3">
@@ -87,6 +84,40 @@
                         {% endif %}
                     </div>
 
+                    <!-- ADD MISSING ADDRESS FIELD -->
+                    <div class="mb-3">
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text">
+                                <i class="fas fa-home"></i>
+                            </span>
+                            {{ form.address(class="form-control" + (" is-invalid" if form.address.errors else ""), placeholder="Enter your address") }}
+                        </div>
+                        {% if form.address.errors %}
+                            <div class="text-danger small mt-1">
+                                {% for error in form.address.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- ADD MISSING PIN CODE FIELD -->
+                    <div class="mb-3">
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text">
+                                <i class="fas fa-map-pin"></i>
+                            </span>
+                            {{ form.pin_code(class="form-control" + (" is-invalid" if form.pin_code.errors else ""), placeholder="Enter PIN code (6 digits)") }}
+                        </div>
+                        {% if form.pin_code.errors %}
+                            <div class="text-danger small mt-1">
+                                {% for error in form.pin_code.errors %}
+                                    {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
                     <div class="mb-3">
                         <div class="input-group input-group-lg">
                             <span class="input-group-text">
@@ -101,9 +132,6 @@
                                 {% endfor %}
                             </div>
                         {% endif %}
-                        <div class="form-text">
-                            <small><i class="fas fa-shield-alt"></i> Password must be at least 6 characters long</small>
-                        </div>
                     </div>
 
                     <div class="mb-4">
@@ -129,17 +157,15 @@
                     </div>
                 </form>
 
-                <!-- Terms Notice -->
+                <!-- Rest of your template remains the same -->
                 <div class="text-center mb-3">
                     <small class="text-muted">
                         By creating an account, you agree to our Terms of Service and Privacy Policy
                     </small>
                 </div>
 
-                <!-- Divider -->
                 <hr class="my-4">
 
-                <!-- Login Link -->
                 <div class="text-center">
                     <p class="mb-2">Already have an account?</p>
                     <a href="{{ url_for('main.login') }}" class="btn btn-outline-primary">
@@ -151,7 +177,7 @@
     </div>
 </div>
 
-<!-- Benefits Section -->
+<!-- Benefits Section remains the same -->
 <div class="row mt-5">
     <div class="col-12">
         <h3 class="text-center mb-4">What You'll Get</h3>

@@ -53,7 +53,13 @@ def admin_required(f):
             return redirect(url_for('main.login'))
         
         user = User.query.get(session['user_id'])
-        if not user or not user.is_admin():
+        
+        if not user:
+            flash('User not found. Please log in again.', 'danger')
+            session.clear()  # Clear invalid session
+            return redirect(url_for('main.login'))
+        
+        if not user.is_admin():
             flash('Admin access required.', 'danger')
             return redirect(url_for('main.user_dashboard'))
         return f(*args, **kwargs)
@@ -117,7 +123,7 @@ def register():
         
         new_user = User(
             username=form.username.data,
-            password=generate_password_hash(form.password.data),
+            password_hash=generate_password_hash(form.password.data),
             name=form.name.data,
             mobile=form.mobile.data,
             email=form.email.data,
@@ -316,8 +322,14 @@ def admin_users():
 def user_dashboard():
     """Render user dashboard"""
     user = User.query.get(session['user_id'])
+
+    if not user:
+        flash('User not found. Please log in again.', 'danger')
+        session.clear()
+        return redirect(url_for('main.login'))
     if user.is_admin():
         return redirect(url_for('main.admin_dashboard'))
+
     stats = get_user_dashboard_stats(user.id)
     recent_reservations = Reservation.query.filter_by(user_id=user.id).order_by(Reservation.parking_timestamp.desc()).limit(5).all()
     active_reservations = Reservation.query.filter_by(user_id=user.id, leaving_timestamp=None).first()

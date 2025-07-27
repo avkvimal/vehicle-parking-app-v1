@@ -64,7 +64,7 @@ def get_user_dashboard_stats(user_id):
     "Get user specific dashboard statistics"
     total_reservations = Reservation.query.filter_by(user_id=user_id).count()
     active_reservations = Reservation.query.filter_by(user_id=user_id, leaving_timestamp=None).count()
-    completed_reservations = Reservation.query.filter_by(Reservation.user_id==user_id, Reservation.leaving_timestamp.is_not(None)).all()
+    completed_reservations = Reservation.query.filter(Reservation.user_id==user_id, Reservation.leaving_timestamp.is_not(None)).all()
 
     total_spent = sum(r.parking_cost or 0 for r in completed_reservations)
 

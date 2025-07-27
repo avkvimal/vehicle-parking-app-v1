@@ -122,8 +122,8 @@ class BookParkingForm(FlaskForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.lot_id.choices = [
-            (lot.id, f"{lot.prime_location} - ₹{lot.price_per_hour}/hr ({lot.get_available_slots_count()} slots available)")
-            for lot in ParkingLot.query.all() if lot.get_available_slots_count() > 0
+            (lot.id, f"{lot.prime_location} - ₹{lot.price_per_hour}/hr ({lot.available_spot_count()} slots available)")
+            for lot in ParkingLot.query.all() if lot.available_spot_count() > 0
         ]
 
 # Payment Form
