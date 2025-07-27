@@ -34,13 +34,13 @@
                             <div class="col-md-4">
                                 <div class="mb-2">
                                     <small class="text-muted d-block">Parking Spot</small>
-                                    <strong class="h5">{{ active_reservation.parking_spot.spot_number }}</strong>
+                                    <strong class="h5">{{ active_reservation.spot.spot_number }}</strong>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="mb-2">
                                     <small class="text-muted d-block">Location</small>
-                                    <strong>{{ active_reservation.parking_spot.parking_lot.prime_location_name }}</strong>
+                                    <strong>{{ active_reservation.spot.parking_lot.prime_location_name }}</strong>
                                 </div>
                             </div>
                             <div class="col-md-4">
@@ -66,13 +66,13 @@
                             <div class="col-md-4">
                                 <div class="mb-2">
                                     <small class="text-muted d-block">Rate</small>
-                                    <strong>₹{{ active_reservation.parking_spot.parking_lot.price_per_hour }}/hr</strong>
+                                    <strong>₹{{ active_reservation.spot.parking_lot.price_per_hour }}/hr</strong>
                                 </div>
                             </div>
                         </div>
                     </div>
                     <div class="col-md-4 text-end">
-                        <a href="{{ url_for('release_parking', reservation_id=active_reservation.id) }}" 
+                        <a href="{{ url_for('main.release_parking', reservation_id=active_reservation.id) }}" 
                            class="btn btn-warning btn-lg"
                            onclick="return confirm('Are you sure you want to release this parking spot?')">
                             <i class="fas fa-sign-out-alt"></i> Release Parking
@@ -165,12 +165,12 @@
                                 {% for reservation in recent_reservations %}
                                 <tr>
                                     <td>
-                                        <strong>{{ reservation.parking_spot.parking_lot.prime_location_name }}</strong>
+                                        <strong>{{ reservation.spot.parking_lot.prime_location_name }}</strong>
                                         <br>
                                         <small class="text-muted">{{ reservation.parking_timestamp.strftime('%b %d, %Y') }}</small>
                                     </td>
                                     <td>
-                                        <span class="badge bg-secondary">{{ reservation.parking_spot.spot_number }}</span>
+                                        <span class="badge bg-secondary">{{ reservation.spot.spot_number }}</span>
                                     </td>
                                     <td>{{ reservation.vehicle_number }}</td>
                                     <td>
@@ -232,7 +232,7 @@
                         <i class="fas fa-user"></i> View Profile
                     </a>
                     {% if active_reservation %}
-                        <a href="{{ url_for('release_parking', reservation_id=active_reservation.id) }}" 
+                        <a href="{{ url_for('main.release_parking', reservation_id=active_reservation.id) }}" 
                            class="btn btn-outline-warning"
                            onclick="return confirm('Are you sure you want to release this parking spot?')">
                             <i class="fas fa-sign-out-alt"></i> Release Current Spot

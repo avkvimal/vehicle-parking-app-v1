@@ -1,6 +1,7 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session
 from werkzeug.security import check_password_hash, generate_password_hash
-from datetime import datetime
+from datetime import datetime, timezone
+import uuid
 
 from controllers.extensions import db  # Import db from extensions, not from app
 from models.models import User, ParkingLot, ParkingSpot, Reservation
@@ -319,17 +320,41 @@ def user_dashboard():
 def book_parking():
     """Book a parking spot"""
     user = User.query.get(session['user_id'])
+    
+    # Check if user exists first
     if not user:
         flash('User not found. Please log in again.', 'danger')
         session.clear()
         return redirect(url_for('main.login'))
+    
+    # Now safe to call is_admin()
     if user.is_admin():
         return redirect(url_for('main.admin_dashboard'))
     
     # Check if user has an active reservation
     active_reservation = Reservation.query.filter_by(user_id=user.id, leaving_timestamp=None).first()
 
+    # Form Creation
     form = BookParkingForm()
+
+    # Get available lots and set up form choices
+    available_lots = []
+    lot_choices = []
+    
+    lots = ParkingLot.query.all()
+    for lot in lots:
+        available_count = ParkingSpot.query.filter_by(lot_id=lot.id, status='A').count()
+        if available_count > 0:
+            lot.available_spots_count = available_count
+            available_lots.append(lot)
+            # Create choice tuple for form
+            choice_label = f"{lot.prime_location_name} - {available_count} spots (₹{lot.price_per_hour}/hr)"
+            lot_choices.append((lot.id, choice_label))
+    
+    # Create form and set choices
+    form = BookParkingForm()
+    form.lot_id.choices = lot_choices 
+    
     if form.validate_on_submit():
         # Allocate a parking spot
         spot = allocate_parking_spot(form.lot_id.data)
@@ -337,22 +362,31 @@ def book_parking():
             flash('No available parking spots in the selected lot.', 'danger')
             return redirect(url_for('main.book_parking'))
         
-        # Create a new reservation
+        # Generate Unique Booking ID
+        booking_id = f"BK{datetime.now().strftime('%Y%m%d')}{uuid.uuid4().hex[:8].upper()}"
+        
         reservation = Reservation(
+             booking_id=booking_id,
             user_id=user.id,
             spot_id=spot.id,
-            vehicle_number=form.vehicle_number.data.upper()
+            vehicle_number=form.vehicle_number.data.upper(),
+            vehicle_type=form.vehicle_type.data if hasattr(form, 'vehicle_type') else 'car',
+            booking_date=form.booking_date.data if hasattr(form, 'booking_date') else None,
+            booking_time=form.booking_time.data if hasattr(form, 'booking_time') else None,
+            # Set parking_timestamp to current time
+            parking_timestamp=datetime.now(timezone.utc),
+            # Other fields with defaults
+            parking_cost=None,
+            leaving_timestamp=None,
+            payment_status='pending',
+            payment_method=None
         )
 
         db.session.add(reservation)
         db.session.commit()
 
-        flash(f'Parking spot {spot.spot_number} booked successfully!', 'success')
+        flash(f'Parking spot {spot.spot_number} booked successfully for {form.vehicle_type.data}!', 'success')
         return redirect(url_for('main.user_dashboard'))
-    
-    # Get lots with available spots for the display
-    lots = ParkingLot.query.all()
-    available_lots = [lot for lot in lots if lot.available_spots() > 0]
 
     return render_template('book_parking.html', user=user, form=form, active_reservation=active_reservation, lots=available_lots)
 

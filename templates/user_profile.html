@@ -63,12 +63,12 @@
                                 {% for reservation in reservations %}
                                 <tr class="{{ 'table-success' if reservation.is_active() else '' }}">
                                     <td>
-                                        <span class="badge bg-info">{{ reservation.parking_spot.spot_number }}</span>
+                                        <span class="badge bg-info">{{ reservation.spot.spot_number }}</span>
                                     </td>
                                     <td>
-                                        <strong>{{ reservation.parking_spot.parking_lot.prime_location_name }}</strong>
+                                        <strong>{{ reservation.spot.parking_lot.prime_location_name }}</strong>
                                         <br>
-                                        <small class="text-muted">{{ reservation.parking_spot.parking_lot.address }}</small>
+                                        <small class="text-muted">{{ reservation.spot.parking_lot.address }}</small>
                                     </td>
                                     <td>{{ reservation.vehicle_number }}</td>
                                     <td>
@@ -92,7 +92,7 @@
                                                 <i class="fas fa-car"></i> Active
                                             </span>
                                             <br>
-                                            <a href="{{ url_for('release_parking', reservation_id=reservation.id) }}" 
+                                            <a href="{{ url_for('main.release_parking', reservation_id=reservation.id) }}" 
                                                class="btn btn-warning btn-sm mt-1"
                                                onclick="return confirm('Are you sure you want to release this parking spot?')">
                                                 Release

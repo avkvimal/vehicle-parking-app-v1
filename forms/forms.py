@@ -1,7 +1,8 @@
 from flask_wtf import FlaskForm
-from wtforms import StringField, PasswordField, FloatField, IntegerField, TextAreaField, SelectField, DateField, TimeField
+from wtforms import StringField, PasswordField, FloatField, IntegerField, TextAreaField, SelectField, DateField, TimeField, SubmitField
 from wtforms.validators import DataRequired, Email, Length, NumberRange, ValidationError, EqualTo
 from models.models import User, ParkingLot
+from datetime import datetime, date
 
 # Login Form
 class LoginForm(FlaskForm):
@@ -112,19 +113,20 @@ def total_spots_count(self):
 
 # Book Parking Form
 class BookParkingForm(FlaskForm):
-    lot_id = SelectField('Select Parking Lot', coerce=int, validators=[DataRequired()])
+    lot_id = SelectField('Select Parking Lot', coerce=int, validators=[DataRequired()], choices=[])
     vehicle_number = StringField('Vehicle Number', validators=[DataRequired(), Length(min=3, max=15)])
     vehicle_type = SelectField('Vehicle Type', choices=[('car', 'Car'), ('bike', 'Bike'), ('truck', 'Truck')], default='car', validators=[DataRequired()])
-    booking_date = DateField('Booking Date', format='%Y-%m-%d', validators=[DataRequired()])
-    booking_time = TimeField('Booking Time', format='%H:%M', validators=[DataRequired()])
+    booking_date = DateField('Booking Date', format='%d-%m-%Y', default=date.today, validators=[DataRequired()])
+    booking_time = TimeField('Booking Time', format='%H:%M', default=datetime.now().time, validators=[DataRequired()])
+    submit = SubmitField('Book Parking Spot')
     # duration = IntegerField('Duration (in hours)', validators=[DataRequired(), NumberRange(min=1)])
 
-    def __init__(self, *args, **kwargs):
+    """def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.lot_id.choices = [
             (lot.id, f"{lot.prime_location_name} - ₹{lot.price_per_hour}/hr ({lot.available_spot_count()} slots available)")
             for lot in ParkingLot.query.all() if lot.available_spot_count() > 0
-        ]
+        ]"""
 
 # Payment Form
 class PaymentForm(FlaskForm):
@@ -194,8 +196,8 @@ class SearchForm(FlaskForm):
 # Parking History Form
 class ParkingHistoryForm(FlaskForm):
     parking_lot_id = SelectField('Parking Lot', coerce=int, validators=[DataRequired()])
-    from_date = DateField('From Date', format='%Y-%m-%d', validators=[DataRequired()])
-    to_date = DateField('To Date', format='%Y-%m-%d', validators=[DataRequired()])
+    from_date = DateField('From Date', format='%d-%m-%Y', validators=[DataRequired()])
+    to_date = DateField('To Date', format='%d-%m-%Y', validators=[DataRequired()])
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

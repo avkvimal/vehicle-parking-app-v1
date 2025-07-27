@@ -1,5 +1,5 @@
 # Import Modules
-from datetime import datetime, timezone,  timezone
+from datetime import datetime, timezone,  timedelta
 from controllers.extensions import db
 
 # User Model
@@ -18,7 +18,7 @@ class User(db.Model):
     create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
     
     # Relationships with reservations
-    reservatons = db.relationship('Reservation', backref='user', lazy=True)
+    #reservatons = db.relationship('Reservation', backref='user', lazy=True)
 
     def __reper__(self):
         return f'<User {self.username}>'
@@ -88,7 +88,8 @@ class ParkingSpot(db.Model):
 
 
     # Relationships with reservations
-    reservations = db.relationship('Reservation', backref='parking_spot', lazy=True)    
+    # reservations = db.relationship('Reservation', backref='parking_spot', lazy=True)    
+    
     def __repr__(self):
         return f'<ParkingSpot {self.spot_number} - {self.status}>'
     
@@ -121,6 +122,9 @@ class Reservation(db.Model):
     payment_method = db.Column(db.String(20), default='online', nullable=False)
     create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
 
+    user = db.relationship('User', backref='reservations')
+    spot = db.relationship('ParkingSpot', backref='reservations')
+
     def __repr__(self):
         return f'<Reservation {self.id} by User {self.user_id}>'
     
@@ -133,12 +137,30 @@ class Reservation(db.Model):
         hours = max(1, int(hours) + (1 if hours % 1 > 0 else 0))
         
         lot = self.parking_spot.parking_lot
-        return hours * self.parking_spot.lot.price_per_hour
+        return hours * self.spot.lot.price_per_hour
     
     def get_duration(self):
         "Get duration of parking"
-        end_time = self.leaving_timestamp or datetime.now(timezone.utc)()
-        duration = end_time - self.parking_timestamp
+        if not self.parking_timestamp:
+            return timedelta(0)
+        
+        if self.parking_timestamp.tzinfo is None:
+            parking_start = self.parking_timestamp.replace(tzinfo=timezone.utc)
+        else:
+            parking_start = self.parking_timestamp
+        
+        # Handle end_time
+        if self.leaving_timestamp:
+            if self.leaving_timestamp.tzinfo is None:
+                end_time = self.leaving_timestamp.replace(tzinfo=timezone.utc)
+            else:
+                end_time = self.leaving_timestamp
+        else:
+            end_time = datetime.now(timezone.utc)
+        
+
+        end_time = self.leaving_timestamp or datetime.now(timezone.utc)
+        duration = end_time - parking_start
         return duration
     
     def is_active(self):

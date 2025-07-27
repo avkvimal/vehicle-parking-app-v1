@@ -136,15 +136,15 @@
                                     <td>{{ reservation.user.username }}</td>
                                     <td>
                                         <span class="badge bg-info">
-                                            {{ reservation.parking_spot.spot_number }}
+                                            {{ reservation.spot.spot_number }}
                                         </span>
                                         <br>
                                         <small class="text-muted">
-                                            {{ reservation.parking_spot.parking_lot.prime_location_name }}
+                                            {{ reservation.spot.parking_lot.prime_location_name }}
                                         </small>
                                     </td>
                                     <td>{{ reservation.vehicle_number }}</td>
-                                    <td>{{ reservation.parking_timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                                    <td>{{ reservation.parking_timestamp.strftime('%d-%m-%Y %H:%M') }}</td>
                                     <td>{{ format_duration(reservation.duration) if format_duration else 'N/A' }}</td>
                                     <td>
                                         {% if reservation.is_active() %}
@@ -201,7 +201,7 @@
                                     <tr>
                                         <td>{{ user.username }}</td>
                                         <td>{{ user.email }}</td>
-                                        <td>{{ user.created_at.strftime('%Y-%m-%d') }}</td>
+                                        <td>{{ user.created_at.strftime('%d-%m-%Y') }}</td>
                                         <td>{{ user.reservations|selectattr('leaving_timestamp', 'none')|list|length }}</td>
                                         <td>{{ user.reservations|length }}</td>
                                     </tr>
