@@ -22,7 +22,7 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 database_url = os.environ.get("DATABASE_URL")
 if database_url and "neon.tech" in database_url:
     logging.warning("Neon database detected but may be disabled, falling back to SQLite")
-    database_url = "sqlite;///parking_app.db"
+    database_url = "sqlite:///parking_app.db"
 elif not database_url:
     database_url = "sqlite:///parking_app.db"
 
@@ -31,13 +31,16 @@ app.config["SQLALCHEMY_DATABASE_URI"] = database_url
 
 # Connection String for SQLAlchemy to the chosen db
 if database_url.startswith("sqlite"):
-    app.config["SQLALCHEMY_ENGINE_OPTIOONS"] = {
-        "pool_per_ping": True,
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+        "pool_timeout": 20,
+        "pool_recycle": -1,
+        "pool_pre_ping": True,
     }
 else:
-    app.config["SQLALCHEMY_ENGINE_OPTIOONS"] = {
-        "pool_recycle" : 300,
-        "pool_per_ping": True,
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+        "pool_recycle": 300,
+        "pool_pre_ping": True,
+        "pool_timeout": 20,
     }
 
 # Flask estensions initilization with app configuration
@@ -58,7 +61,7 @@ def create_admin_user():
             address='Administrator, Thānundi, Chennai-01',
             pin_code='600001',  
             role='admin',
-            create_at=datetime.now(timezone.utc)
+            created_at=datetime.now(timezone.utc)
         )
     demo = User.query.filter_by(username='demo').first()
     if not demo:
@@ -71,7 +74,7 @@ def create_admin_user():
             address='Demo User, Thānundi, Chennai-01',
             pin_code='600001',  
             role='user',
-            create_at=datetime.now(timezone.utc)
+            created_at=datetime.now(timezone.utc)
         )
 
         db.session.add(admin)
@@ -192,10 +195,8 @@ app.register_blueprint(main)
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)
-
-
-# Add this after importing routes for debugging
-with app.app_context():
-    print("Registered routes:")
-    for rule in app.url_map.iter_rules():
-        print(f"  {rule.endpoint}: {rule.rule}")
+    # Importing routes for debugging
+    with app.app_context():
+        print("Registered routes:")
+        for rule in app.url_map.iter_rules():
+            print(f"  {rule.endpoint}: {rule.rule}")

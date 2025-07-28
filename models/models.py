@@ -15,12 +15,12 @@ class User(db.Model):
     address = db.Column(db.Text, nullable=True)
     pin_code = db.Column(db.String(6), nullable=False)
     role = db.Column(db.String(20), nullable=False, default='user')
-    create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
+    created_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
     
     # Relationships with reservations
     #reservatons = db.relationship('Reservation', backref='user', lazy=True)
 
-    def __reper__(self):
+    def __repr__(self):
         return f'<User {self.username}>'
     
     def is_admin(self):
@@ -47,20 +47,20 @@ class ParkingLot(db.Model):
     latitude = db.Column(db.Float, nullable=False)
     longitude = db.Column(db.Float, nullable=False)
     floors = db.Column(db.Integer, nullable=False)
-    create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
-    def available_spot_count(self):
-        """Get count of available parking spots for this lot"""
-        from models.models import ParkingSpot  # Import here to avoid circular import
-        return ParkingSpot.query.filter_by(
-            lot_id=self.id, 
-            status='A'  # 'A' for Available
-        ).count()
+    created_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
+    #def available_spots(self):
+    #    """Get count of available parking spots for this lot"""
+    #    """from models.models import ParkingSpot  # Import here to avoid circular import
+    #    return ParkingSpot.query.filter_by(
+    #        lot_id=self.id, 
+    #        status='A'  # 'A' for Available
+    #    ).count()"""
 
     # Relationships with parking spots
-    parking_spot = db.relationship("ParkingSpot", backref="parking_lot", lazy=True, cascade='all, delete-orphan')
+    parking_spots = db.relationship("ParkingSpot", backref="parking_lot", lazy=True, cascade='all, delete-orphan')
 
     def __repr__(self):
-        return f'<ParkingLot {self.prime_loaction_name}>'
+        return f'<ParkingLot {self.prime_location_name}>'
     
     # Method for getting available parking spots
     def available_spots(self):
@@ -83,8 +83,8 @@ class ParkingSpot(db.Model):
     lot_id = db.Column(db.Integer, db.ForeignKey('parking_lot.id'), nullable=False)
     floor = db.Column(db.Integer, default=1, nullable=False)
     status = db.Column(db.String(1), default='A', nullable=False)  # A for Available, O for Occupied
-    create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
-    vehicle_type = db.Column(db.String, nullable=False, default='car')
+    created_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
+    vehicle_type = db.Column(db.String(20), nullable=False, default='car')
 
 
     # Relationships with reservations
@@ -98,6 +98,7 @@ class ParkingSpot(db.Model):
         return self.status == 'A'
     def get_current_reservation(self):
         "Get current reservation for this parking spot"
+        from models.models import Reservation
         return Reservation.query.filter_by(
             parking_spot_id=self.id,
             leaving_timestamp=None
@@ -117,10 +118,10 @@ class Reservation(db.Model):
     vehicle_number = db.Column(db.String(20), nullable=False)
     vehicle_type = db.Column(db.String(20), nullable=False, default='car')  
     booking_date = db.Column(db.Date, nullable=False, default=lambda: datetime.now(timezone.utc).date())
-    booking_time = db.Column(db.Time, nullable=False, default=lambda: datetime.now(timezone.utc).date())
+    booking_time = db.Column(db.Time, nullable=False, default=lambda: datetime.now(timezone.utc).time())
     payment_status = db.Column(db.String(20), default='pending', nullable=False)  # e.g., pending, completed, cancelled
     payment_method = db.Column(db.String(20), default='online', nullable=False)
-    create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
+    created_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
 
     user = db.relationship('User', backref='reservations')
     spot = db.relationship('ParkingSpot', backref='reservations')
@@ -137,7 +138,7 @@ class Reservation(db.Model):
         hours = max(1, int(hours) + (1 if hours % 1 > 0 else 0))
         
         lot = self.parking_spot.parking_lot
-        return hours * self.spot.lot.price_per_hour
+        return hours * self.spot.parking_lot.price_per_hour
     
     def get_duration(self):
         "Get duration of parking"
@@ -177,10 +178,9 @@ class Payment(db.Model):
     payment_method = db.Column(db.String(20), default='online', nullable=False)  # e.g., online, cash
     status = db.Column(db.String(20), default='pending', nullable=False)  # e.g., pending, completed, failed
     transaction_id = db.Column(db.String(50), unique=True, nullable=True)  # Unique transaction ID
-    create_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
+    created_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
 
-    reservation = db.relationship('Reservation', backref='payment', lazy=True)
-
+    reservation = db.relationship('Reservation', backref='payments', lazy=True)
     def __repr__(self):
         return f'<Payment {self.transaction_id} - ₹{self.amount}>'
     

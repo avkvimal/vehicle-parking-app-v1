@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="row">
-    <div class="col-md-4">
+    <div class="col-md-4 mb-4">
         <div class="card">
             <div class="card-header">
                 <h5><i class="fas fa-user"></i> Profile Information</h5>
@@ -34,7 +34,7 @@
                 <hr>
                 
                 <p class="mb-1"><strong>Member Since:</strong></p>
-                <p class="text-muted">{{ user.create_at.strftime('%B %d, %Y') if user.create_at else 'Date not available' }}</p>
+                <p class="text-muted">{{ user.created_at.strftime('%B %d, %Y') if user.created_at else 'Date not available' }}</p>
             </div>
         </div>
     </div>

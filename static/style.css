@@ -210,7 +210,7 @@ body {
     background: linear-gradient(135deg, rgba(255, 149, 0, 0.15), rgba(255, 149, 0, 0.08));
 }
 
-/* Buttons - Apple-style Glass Buttons */
+/* Buttons - Glass Buttons */
 .btn {
     border-radius: var(--radius-small);
     font-weight: 500;

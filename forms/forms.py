@@ -43,6 +43,8 @@ class ManagerForm(FlaskForm):
     email = StringField('Email', validators=[DataRequired(), Email()])
     password = PasswordField('Password', validators=[DataRequired(), Length(min=6, max=35)])
     confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password', message="Passwords do not match.")])
+    address = StringField('Address', validators=[DataRequired(), Length(max=200)])
+    pin_code = StringField('Pin Code', validators=[DataRequired(), Length(min=6, max=6)])
 
     def validate_username(self, username):
         user = User.query.filter_by(username=username.data).first()
@@ -65,6 +67,8 @@ class StaffForm(FlaskForm):
     email = StringField('Email', validators=[DataRequired(), Email()])
     password = PasswordField('Password', validators=[DataRequired(), Length(min=6, max=35)])
     confirm_password = PasswordField('Confirm Password', validators=[DataRequired(), EqualTo('password', message="Passwords do not match.")])
+    address = StringField('Address', validators=[DataRequired(), Length(max=200)])
+    pin_code = StringField('Pin Code', validators=[DataRequired(), Length(min=6, max=6)])
 
     def validate_username(self, username):
         user = User.query.filter_by(username=username.data).first()
@@ -120,13 +124,20 @@ class BookParkingForm(FlaskForm):
     booking_time = TimeField('Booking Time', format='%H:%M', default=datetime.now().time, validators=[DataRequired()])
     submit = SubmitField('Book Parking Spot')
     # duration = IntegerField('Duration (in hours)', validators=[DataRequired(), NumberRange(min=1)])
+    def validate_booking_date(self, booking_date):
+        if booking_date.data < date.today():
+            raise ValidationError('Booking date cannot be in the past.')
 
-    """def __init__(self, *args, **kwargs):
+    def validate_booking_time(self, booking_time):
+        if self.booking_date.data == date.today() and booking_time.data < datetime.now().time():
+            raise ValidationError('Booking time cannot be in the past for today.')
+
+    def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.lot_id.choices = [
-            (lot.id, f"{lot.prime_location_name} - ₹{lot.price_per_hour}/hr ({lot.available_spot_count()} slots available)")
-            for lot in ParkingLot.query.all() if lot.available_spot_count() > 0
-        ]"""
+            (lot.id, f"{lot.prime_location_name} - ₹{lot.price_per_hour}/hr ({lot.available_spots()} slots available)")
+            for lot in ParkingLot.query.all() if lot.available_spots() > 0
+        ]
 
 # Payment Form
 class PaymentForm(FlaskForm):
@@ -201,6 +212,4 @@ class ParkingHistoryForm(FlaskForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.parking_lot_id.choices = [('', 'All Parking Lots')] + [
-            (lot.id, lot.prime_location_name) for lot in ParkingLot.query.all()
-        ]
+        self.parking_lot_id.choices = [(0, 'All Parking Lots')] + [(lot.id, lot.prime_location_name) for lot in ParkingLot.query.all()]

@@ -352,7 +352,7 @@ def book_parking():
             lot_choices.append((lot.id, choice_label))
     
     # Create form and set choices
-    form = BookParkingForm()
+    #form = BookParkingForm()
     form.lot_id.choices = lot_choices 
     
     if form.validate_on_submit():
@@ -364,28 +364,28 @@ def book_parking():
         
         # Generate Unique Booking ID
         booking_id = f"BK{datetime.now().strftime('%Y%m%d')}{uuid.uuid4().hex[:8].upper()}"
+        vehicle_type_default = form.vehicle_type.data if hasattr(form, 'vehicle_type') else 'car'
         
         reservation = Reservation(
-             booking_id=booking_id,
-            user_id=user.id,
-            spot_id=spot.id,
-            vehicle_number=form.vehicle_number.data.upper(),
-            vehicle_type=form.vehicle_type.data if hasattr(form, 'vehicle_type') else 'car',
-            booking_date=form.booking_date.data if hasattr(form, 'booking_date') else None,
-            booking_time=form.booking_time.data if hasattr(form, 'booking_time') else None,
-            # Set parking_timestamp to current time
-            parking_timestamp=datetime.now(timezone.utc),
-            # Other fields with defaults
-            parking_cost=None,
-            leaving_timestamp=None,
-            payment_status='pending',
-            payment_method=None
-        )
+        booking_id=booking_id,
+        user_id=user.id,
+        spot_id=spot.id,
+        vehicle_number=form.vehicle_number.data.upper(),
+        vehicle_type=vehicle_type_default,
+        booking_date=form.booking_date.data if hasattr(form, 'booking_date') else None,
+        booking_time=form.booking_time.data if hasattr(form, 'booking_time') else None,
+        parking_timestamp=datetime.now(timezone.utc),
+        parking_cost=None,
+        leaving_timestamp=None,
+        payment_status='pending',
+        payment_method=None
+    )
 
         db.session.add(reservation)
         db.session.commit()
 
-        flash(f'Parking spot {spot.spot_number} booked successfully for {form.vehicle_type.data}!', 'success')
+        # Use the variable in flash message
+        flash(f'Parking spot {spot.spot_number} booked successfully for {vehicle_type_default}!', 'success')
         return redirect(url_for('main.user_dashboard'))
 
     return render_template('book_parking.html', user=user, form=form, active_reservation=active_reservation, lots=available_lots)
