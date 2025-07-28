@@ -213,3 +213,42 @@ class ParkingHistoryForm(FlaskForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.parking_lot_id.choices = [(0, 'All Parking Lots')] + [(lot.id, lot.prime_location_name) for lot in ParkingLot.query.all()]
+
+# Edit profile Form
+class EditProfileForm(FlaskForm):
+    name = StringField('Full Name', validators=[DataRequired(), Length(min=2, max=100)])
+    email = StringField('Email', validators=[DataRequired(), Email()])
+    mobile = StringField('Mobile Number', validators=[DataRequired(), Length(min=10, max=15)])
+    address = TextAreaField('Address', validators=[DataRequired(), Length(max=200)])
+    pin_code = StringField('Pin Code', validators=[DataRequired(), Length(min=6, max=6)])
+    
+    # Password change 
+    current_password = PasswordField('Current Password')
+    new_password = PasswordField('New Password', validators=[Length(min=6, max=35)])
+    confirm_password = PasswordField('Confirm New Password', validators=[EqualTo('new_password', message='Passwords must match')])
+    submit = SubmitField('Update Profile')
+
+    def __init__(self, original_email, original_mobile, *args, **kwargs):
+        super(EditProfileForm, self).__init__(*args, **kwargs)
+        self.original_email = original_email
+        self.original_mobile = original_mobile
+
+    def validate_email(self, email):
+        if email.data != self.original_email:
+            user = User.query.filter_by(email=email.data).first()
+            if user:
+                raise ValidationError('Email already exists. Please choose a different one.')
+
+    def validate_mobile(self, mobile):
+        if mobile.data != self.original_mobile:
+            user = User.query.filter_by(mobile=mobile.data).first()
+            if user:
+                raise ValidationError('Mobile number already exists. Please choose a different one.')
+
+    def validate_current_password(self, current_password):
+        if self.new_password.data and not current_password.data:
+            raise ValidationError('Current password is required to set a new password.')
+
+    def validate_new_password(self, new_password):
+        if self.current_password.data and not new_password.data:
+            raise ValidationError('New password is required.')

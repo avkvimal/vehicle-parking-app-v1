@@ -6,7 +6,7 @@ import uuid
 from controllers.extensions import db  # Import db from extensions, not from app
 from models.models import User, ParkingLot, ParkingSpot, Reservation
 from controllers.utils import (allocate_parking_spot, release_parking_spot, get_dashboard_stats, get_user_dashboard_stats, create_parking_spots_for_lot, format_duration)
-from forms.forms import LoginForm, RegistrationForm, ParkingLotForm, BookParkingForm
+from forms.forms import LoginForm, RegistrationForm, ParkingLotForm, BookParkingForm, EditProfileForm
 
 # Create a Blueprint instead of using app directly
 main = Blueprint('main', __name__)
@@ -422,8 +422,109 @@ def release_parking(reservation_id):
 def user_profile():
     """Render user profile page"""
     user = User.query.get(session['user_id'])
+    if not user:
+        flash('User not found. Please log in again.', 'danger')
+        session.clear()
+        return redirect(url_for('main.login'))
     all_reservations = Reservation.query.filter_by(user_id=user.id).order_by(Reservation.parking_timestamp.desc()).all()
     return render_template('user_profile.html', user=user, reservations=all_reservations, format_duration=format_duration)
+
+
+@main.route('/user/profile/edit', methods=['GET', 'POST'])
+@login_required
+def edit_profile():
+    """Edit user profile"""
+    user = User.query.get(session['user_id'])
+    
+    if not user:
+        flash('User not found. Please log in again.', 'danger')
+        session.clear()
+        return redirect(url_for('main.login'))
+    
+    if user.is_admin():
+        return redirect(url_for('main.admin_dashboard'))
+    
+    form = EditProfileForm(original_email=user.email, original_mobile=user.mobile, obj=user)
+    
+    if form.validate_on_submit():
+        # Check current password if user wants to change password
+        if form.current_password.data:
+            if not check_password_hash(user.password_hash, form.current_password.data):
+                flash('Current password is incorrect.', 'danger')
+                return render_template('edit_profile.html', form=form, user=user)
+            
+            # Update password if new password provided
+            if form.new_password.data:
+                user.password_hash = generate_password_hash(form.new_password.data)
+                flash('Password updated successfully!', 'success')
+        
+        # Update other profile fields
+        user.name = form.name.data
+        user.email = form.email.data
+        user.mobile = form.mobile.data
+        user.address = form.address.data
+        user.pin_code = form.pin_code.data
+        
+        try:
+            db.session.commit()
+            flash('Profile updated successfully!', 'success')
+            return redirect(url_for('main.user_profile'))
+        except Exception as e:
+            db.session.rollback()
+            flash('Error updating profile. Please try again.', 'danger')
+    
+    # Clear password fields for security
+    form.current_password.data = ''
+    form.new_password.data = ''
+    form.confirm_password.data = ''
+    
+    return render_template('edit_profile.html', form=form, user=user)
+
+
+@main.route('/user/profile/delete', methods=['POST'])
+@login_required
+def delete_profile():
+    """Delete user profile"""
+    user = User.query.get(session['user_id'])
+    
+    if not user:
+        flash('User not found. Please log in again.', 'danger')
+        session.clear()
+        return redirect(url_for('main.login'))
+    
+    if user.is_admin():
+        flash('Admin accounts cannot be deleted.', 'danger')
+        return redirect(url_for('main.user_profile'))
+    
+    # Check for active reservations
+    active_reservations = Reservation.query.filter_by(
+        user_id=user.id, 
+        leaving_timestamp=None
+    ).count()
+    
+    if active_reservations > 0:
+        flash('Cannot delete profile with active parking reservations. Please release all parking spots first.', 'danger')
+        return redirect(url_for('main.user_profile'))
+    
+    try:
+        # Delete user's reservations first (due to foreign key constraints)
+        Reservation.query.filter_by(user_id=user.id).delete()
+        
+        # Delete the user
+        db.session.delete(user)
+        db.session.commit()
+        
+        # Clear session
+        session.clear()
+        
+        flash('Your profile has been permanently deleted.', 'info')
+        return redirect(url_for('main.index'))
+        
+    except Exception as e:
+        db.session.rollback()
+        flash('Error deleting profile. Please try again or contact support.', 'danger')
+        return redirect(url_for('main.user_profile'))
+
 
 # Error handling
 @main.errorhandler(404)
