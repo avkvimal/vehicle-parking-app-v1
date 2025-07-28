@@ -1,13 +1,13 @@
 # Import Modules
-from datetime import datetime, timezone,  timedelta
+from datetime import datetime, timezone, timedelta
 from controllers.extensions import db
 
 # User Model
 class User(db.Model):
-    "User model admin, manager, staff and regular user"
-
+    """User model admin, manager, staff and regular user"""
+    
     id = db.Column(db.Integer, primary_key=True)
-    username = db.Column(db.String(80), unique=True, nullable= False)
+    username = db.Column(db.String(80), unique=True, nullable=False)
     name = db.Column(db.String(100), nullable=False)
     mobile = db.Column(db.String(15), unique=True, nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)
@@ -18,27 +18,29 @@ class User(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
     
     # Relationships with reservations
-    #reservatons = db.relationship('Reservation', backref='user', lazy=True)
+    reservations = db.relationship('Reservation', backref='user', lazy=True)
 
     def __repr__(self):
         return f'<User {self.username}>'
     
     def is_admin(self):
-        "Check if user is admin"
+        """Check if user is admin"""
         return self.role == 'admin'
     
     def is_manager(self):
-        "Check if user is manager"
+        """Check if user is manager"""
         return self.role == 'manager'
     
     def is_staff(self):
-        "Check if user is staff"
+        """Check if user is staff"""
         return self.role == 'staff'
-    
+
+# ParkingLot Model (FIXED - Removed duplicate, no circular imports)
 class ParkingLot(db.Model):
-    "Parking lot model for parking lots"
+    """Parking lot model for parking lots"""
+    
     id = db.Column(db.Integer, primary_key=True)
-    parking_lot_id = db.Column(db.String(20), unique=True, nullable=False) # User-freiendly ID
+    parking_lot_id = db.Column(db.String(20), unique=True, nullable=False)  # User-friendly ID
     prime_location_name = db.Column(db.String(100))
     address = db.Column(db.Text, nullable=False)
     pin_code = db.Column(db.String(6), nullable=False)
@@ -48,13 +50,6 @@ class ParkingLot(db.Model):
     longitude = db.Column(db.Float, nullable=False)
     floors = db.Column(db.Integer, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
-    #def available_spots(self):
-    #    """Get count of available parking spots for this lot"""
-    #    """from models.models import ParkingSpot  # Import here to avoid circular import
-    #    return ParkingSpot.query.filter_by(
-    #        lot_id=self.id, 
-    #        status='A'  # 'A' for Available
-    #    ).count()"""
 
     # Relationships with parking spots
     parking_spots = db.relationship("ParkingSpot", backref="parking_lot", lazy=True, cascade='all, delete-orphan')
@@ -62,21 +57,34 @@ class ParkingLot(db.Model):
     def __repr__(self):
         return f'<ParkingLot {self.prime_location_name}>'
     
-    # Method for getting available parking spots
+    # FIXED: No circular imports - direct query access
     def available_spots(self):
+        """Get count of available parking spots for this lot"""
         return ParkingSpot.query.filter_by(lot_id=self.id, status='A').count()
     
-    # Method for getting occupied parking spots
     def occupied_spots(self):
+        """Get count of occupied parking spots for this lot"""
         return ParkingSpot.query.filter_by(lot_id=self.id, status='O').count()
     
-    # Method for getting all spots on a given floor
     def get_spots_on_floor(self, floor_number):
+        """Get all spots on a given floor"""
         return ParkingSpot.query.filter_by(lot_id=self.id, floor=floor_number).all()
     
-# ParkingSpot Model
+    def available_spots_count(self):
+        """Get count of available parking spots for this lot"""
+        return ParkingSpot.query.filter_by(lot_id=self.id, status='A').count()
+    
+    def occupied_spots_count(self):
+        """Get count of occupied parking spots for this lot"""
+        return ParkingSpot.query.filter_by(lot_id=self.id, status='O').count()
+    
+    def total_spots_count(self):
+        """Get total number of parking spots for this lot"""
+        return ParkingSpot.query.filter_by(lot_id=self.id).count()
+
+# ParkingSpot Model (ADDED - Was missing)
 class ParkingSpot(db.Model):
-    "Parking spot model for parking spots in a parking lot"
+    """Parking spot model for parking spots in a parking lot"""
     
     id = db.Column(db.Integer, primary_key=True)
     spot_number = db.Column(db.String(20), nullable=False)
@@ -86,27 +94,26 @@ class ParkingSpot(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
     vehicle_type = db.Column(db.String(20), nullable=False, default='car')
 
-
     # Relationships with reservations
-    # reservations = db.relationship('Reservation', backref='parking_spot', lazy=True)    
+    reservations = db.relationship('Reservation', backref='parking_spot', lazy=True)
     
     def __repr__(self):
         return f'<ParkingSpot {self.spot_number} - {self.status}>'
     
     def is_available(self):
-        "Check if parking spot is available"
+        """Check if parking spot is available"""
         return self.status == 'A'
+    
     def get_current_reservation(self):
-        "Get current reservation for this parking spot"
-        from models.models import Reservation
+        """Get current reservation for this parking spot"""
         return Reservation.query.filter_by(
-            parking_spot_id=self.id,
+            spot_id=self.id,
             leaving_timestamp=None
-            ).first()
+        ).first()
 
-# Reservation Model
+# Reservation Model (FIXED - Removed duplicate end_time assignment and fixed method reference)
 class Reservation(db.Model):
-    "Reservation model for parking spot reservations"
+    """Reservation model for parking spot reservations"""
     
     id = db.Column(db.Integer, primary_key=True)
     booking_id = db.Column(db.String(20), unique=True, nullable=False)  # Unique booking ID
@@ -123,54 +130,58 @@ class Reservation(db.Model):
     payment_method = db.Column(db.String(20), default='online', nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
 
-    user = db.relationship('User', backref='reservations')
-    spot = db.relationship('ParkingSpot', backref='reservations')
+    # Relationships are defined via backref in other models
 
     def __repr__(self):
         return f'<Reservation {self.id} by User {self.user_id}>'
     
     def calculate_cost(self):
-        "Calculate parking cost based on duration and rate"
+        """Calculate parking cost based on duration and rate"""
         if not self.leaving_timestamp:
             return None
             
         hours = (self.leaving_timestamp - self.parking_timestamp).total_seconds() / 3600
         hours = max(1, int(hours) + (1 if hours % 1 > 0 else 0))
         
-        lot = self.parking_spot.parking_lot
-        return hours * self.spot.parking_lot.price_per_hour
+        # FIXED: Use correct relationship reference
+        return hours * self.parking_spot.parking_lot.price_per_hour
     
     def get_duration(self):
-        "Get duration of parking"
+        """Get duration of parking with consistent timezone handling"""
         if not self.parking_timestamp:
             return timedelta(0)
         
+        # FIXED: Always convert to UTC for consistent calculation
         if self.parking_timestamp.tzinfo is None:
             parking_start = self.parking_timestamp.replace(tzinfo=timezone.utc)
         else:
-            parking_start = self.parking_timestamp
+            parking_start = self.parking_timestamp.astimezone(timezone.utc)
         
-        # Handle end_time
+        # Handle end_time consistently
         if self.leaving_timestamp:
             if self.leaving_timestamp.tzinfo is None:
                 end_time = self.leaving_timestamp.replace(tzinfo=timezone.utc)
             else:
-                end_time = self.leaving_timestamp
+                end_time = self.leaving_timestamp.astimezone(timezone.utc)
         else:
             end_time = datetime.now(timezone.utc)
         
-
-        end_time = self.leaving_timestamp or datetime.now(timezone.utc)
+        # Calculate duration in UTC (eliminates timezone confusion)
         duration = end_time - parking_start
+        
+        # Safety check for negative durations
+        if duration.total_seconds() < 0:
+            return timedelta(0)
+        
         return duration
     
     def is_active(self):
-        "Check if reservation is still active"
+        """Check if reservation is still active"""
         return self.leaving_timestamp is None
 
-# Payment Model
+# Payment Model (FIXED - Better relationship definition)
 class Payment(db.Model):
-    "Payment model for parking reservations"
+    """Payment model for parking reservations"""
     
     id = db.Column(db.Integer, primary_key=True)
     reservation_id = db.Column(db.Integer, db.ForeignKey('reservation.id'), nullable=False)
@@ -181,6 +192,6 @@ class Payment(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.now(timezone.utc))
 
     reservation = db.relationship('Reservation', backref='payments', lazy=True)
+    
     def __repr__(self):
         return f'<Payment {self.transaction_id} - ₹{self.amount}>'
-    

@@ -93,12 +93,12 @@
                                 {% for reservation in reservations %}
                                 <tr class="{{ 'table-success' if reservation.is_active() else '' }}">
                                     <td>
-                                        <span class="badge bg-info">{{ reservation.spot.spot_number }}</span>
+                                        <span class="badge bg-info">{{ reservation.parking_spot.spot_number }}</span>
                                     </td>
                                     <td>
-                                        <strong>{{ reservation.spot.parking_lot.prime_location_name }}</strong>
+                                        <strong>{{ reservation.parking_spot.parking_lot.prime_location_name }}</strong>
                                         <br>
-                                        <small class="text-muted">{{ reservation.spot.parking_lot.address }}</small>
+                                        <small class="text-muted">{{ reservation.parking_spot.parking_lot.address }}</small>
                                     </td>
                                     <td>{{ reservation.vehicle_number }}</td>
                                     <td>
@@ -139,14 +139,14 @@
                         </table>
                     </div>
                     
-                    <!-- Summary -->
+                    <!-- Summary Section -->
                     <div class="row mt-4">
                         <div class="col-md-6">
                             <div class="card bg-light">
                                 <div class="card-body text-center">
                                     <h5>Total Spent</h5>
                                     <h3 class="text-primary">
-                                        ₹{{ "%.2f"|format(reservations|selectattr('parking_cost')|map(attribute='parking_cost')|sum) }}
+                                        ₹{{ "%.2f"|format(profile_stats.total_spent) }}
                                     </h3>
                                 </div>
                             </div>
@@ -156,12 +156,8 @@
                                 <div class="card-body text-center">
                                     <h5>Average Session</h5>
                                     <h3 class="text-info">
-                                        {% set completed = reservations|selectattr('leaving_timestamp')|list %}
-                                        {% if completed %}
-                                            {% set total_duration = completed|map('get_duration')|map(attribute='total_seconds')|sum %}
-                                            {% set avg_seconds = total_duration / completed|length %}
-                                            {% set avg_hours = (avg_seconds / 3600)|round(1) %}
-                                            {{ avg_hours }}h
+                                        {% if profile_stats.avg_duration_hours > 0 %}
+                                            {{ profile_stats.avg_duration_hours }}h
                                         {% else %}
                                             -
                                         {% endif %}
@@ -170,6 +166,7 @@
                             </div>
                         </div>
                     </div>
+
                 {% else %}
                     <div class="text-center py-5">
                         <i class="fas fa-history fa-3x text-muted mb-3"></i>
@@ -229,5 +226,4 @@ document.getElementById('confirmUsername').addEventListener('input', function() 
     }
 });
 </script>
-
 {% endblock %}

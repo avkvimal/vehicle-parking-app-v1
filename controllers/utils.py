@@ -3,15 +3,15 @@ from datetime import datetime, timedelta
 from models.models import ParkingLot, ParkingSpot, Reservation, User
 from controllers.extensions import db
 
-
 # Allocate a parking spot to a user
 def allocate_parking_spot(lot_id):
-    "Allocate first available parking spot in the specified lot"
+    """Allocate first available parking spot in the specified lot"""
     available_spot = ParkingSpot.query.filter_by(lot_id=lot_id, status='A').first()
 
     # Check if spot is available
     if available_spot:
-        available_spot.status = '0'
+        # FIXED: Use 'O' (letter O) instead of '0' (zero)
+        available_spot.status = 'O'
         db.session.commit()
         return available_spot
     
@@ -19,7 +19,7 @@ def allocate_parking_spot(lot_id):
 
 # Release a parking spot
 def release_parking_spot(spot_id):
-    "Release a parking spot by setting its status to available"
+    """Release a parking spot by setting its status to available"""
     spot = ParkingSpot.query.get(spot_id)
 
     if not spot:
@@ -42,10 +42,11 @@ def release_parking_spot(spot_id):
     return reservation, None
 
 def get_dashboard_stats():
-    "Get stastics for admin dashboard"
+    """Get statistics for admin dashboard"""
     total_lots = ParkingLot.query.count()
     total_spots = ParkingSpot.query.count()
-    occupied_spots = ParkingSpot.query.filter_by(status='0').count()
+    # FIXED: Use 'O' (letter O) instead of '0' (zero)
+    occupied_spots = ParkingSpot.query.filter_by(status='O').count()
     available_spots = ParkingSpot.query.filter_by(status='A').count()
     total_users = User.query.filter_by(role='user').count()
     active_reservations = Reservation.query.filter(Reservation.leaving_timestamp.is_(None)).count()
@@ -61,10 +62,13 @@ def get_dashboard_stats():
 
 # User Dashboard Stats
 def get_user_dashboard_stats(user_id):
-    "Get user specific dashboard statistics"
+    """Get user specific dashboard statistics"""
     total_reservations = Reservation.query.filter_by(user_id=user_id).count()
     active_reservations = Reservation.query.filter_by(user_id=user_id, leaving_timestamp=None).count()
-    completed_reservations = Reservation.query.filter(Reservation.user_id==user_id, Reservation.leaving_timestamp.is_not(None)).all()
+    completed_reservations = Reservation.query.filter(
+        Reservation.user_id==user_id, 
+        Reservation.leaving_timestamp.is_not(None)
+    ).all()
 
     total_spent = sum(r.parking_cost or 0 for r in completed_reservations)
 
@@ -72,30 +76,33 @@ def get_user_dashboard_stats(user_id):
         'total_reservations': total_reservations,
         'active_reservations': active_reservations,
         'total_spent': total_spent,
-        'completed_reservations': completed_reservations
+        'completed_reservations': len(completed_reservations)  # FIXED: Return count, not list
     }
 
-# Create parking spots for a new lot
+# FIXED: Create parking spots for a new lot
 def create_parking_spots_for_lot(lot_id, num_spots):
-    "Create parking spots for a new parking lot"
+    """Create parking spots for a new parking lot"""
     lot = ParkingLot.query.get(lot_id)
     if not lot:
         return False
     
-    spot_per_floor = num_spots // lot.floors
+    spots_per_floor = num_spots // lot.floors
     remaining_spots = num_spots % lot.floors
 
     spot_counter = 1
     for floor in range(1, lot.floors + 1):
         # Calculate number of spots for this floor
-        floor_spots = spot_per_floor + (1 if remaining_spots > 0 else 0)
+        floor_spots = spots_per_floor + (1 if remaining_spots > 0 else 0)
+        if remaining_spots > 0:
+            remaining_spots -= 1  # FIXED: Decrement remaining_spots
         
         for i in range(1, floor_spots + 1):
-            spot = ParkingSpot(lot_id=lot_id,
+            spot = ParkingSpot(
+                lot_id=lot_id,
                 spot_number=f"{lot.parking_lot_id}-F{floor:02d}-{i:03d}",
                 floor=floor,
                 status='A',  # Set status to available
-                vehicle_type='car', # Default vehicle type
+                vehicle_type='car'  # Default vehicle type
             )
             db.session.add(spot)
             spot_counter += 1
@@ -105,7 +112,7 @@ def create_parking_spots_for_lot(lot_id, num_spots):
 
 # Generate unique booking ID
 def generate_booking_id():
-    "Generate a unique booking ID for reservations"
+    """Generate a unique booking ID for reservations"""
     import random
     import string
     timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
@@ -114,7 +121,7 @@ def generate_booking_id():
 
 # Generate unique transaction ID
 def generate_transaction_id():
-    "Generate a unique transaction ID for payments"
+    """Generate a unique transaction ID for payments"""
     import random
     import string
     timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
@@ -122,7 +129,7 @@ def generate_transaction_id():
     return f"TXN-{timestamp}-{random_suffix}"
 
 def format_duration(duration):
-    "Format duration in HH:MM:SS"
+    """Format duration in HH:MM:SS"""
     if not duration:
         return "N/A"
     total_seconds = int(duration.total_seconds())
@@ -133,4 +140,3 @@ def format_duration(duration):
         return f"{hours:02}:{minutes:02}:{seconds:02}"
     else:
         return f"{minutes:02}:{seconds:02}"
-    

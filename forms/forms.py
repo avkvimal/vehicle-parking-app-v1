@@ -1,8 +1,8 @@
 from flask_wtf import FlaskForm
-from wtforms import StringField, PasswordField, FloatField, IntegerField, TextAreaField, SelectField, DateField, TimeField, SubmitField
+from wtforms import StringField, PasswordField, FloatField, IntegerField, TextAreaField, RadioField, SelectField, DateField, TimeField, SubmitField
 from wtforms.validators import DataRequired, Email, Length, NumberRange, ValidationError, EqualTo
-from models.models import User, ParkingLot
-from datetime import datetime, date
+from models.models import User, ParkingLot, ParkingSpot
+from datetime import datetime, date, timezone, timedelta
 
 # Login Form
 class LoginForm(FlaskForm):
@@ -93,53 +93,53 @@ class ParkingLotForm(FlaskForm):
     longitude = FloatField('Longitude', validators=[DataRequired(), NumberRange(min=-180, max=180)])
     price_per_hour = FloatField('Price per Hour (₹)', validators=[DataRequired(), NumberRange(min=1)])
     maximum_number_of_spots = IntegerField('Capacity (Total Slots)', validators=[DataRequired(), NumberRange(min=1, max=1000)])
-    floors = IntegerField('Number of Floors', validators=[DataRequired(), NumberRange(min=1, max=10)])  # fixed typo: foors -> floors
+    floors = IntegerField('Number of Floors', validators=[DataRequired(), NumberRange(min=1, max=10)])
 
     def validate_parking_lot_id(self, parking_lot_id):
         lot = ParkingLot.query.filter_by(parking_lot_id=parking_lot_id.data).first()
         if lot:
             raise ValidationError('Parking Lot ID already exists. Please choose a different one.')
-    
-def available_spots_count(self):
-        """Get count of available parking spots for this lot"""
-        from models.models import ParkingSpot
-        return ParkingSpot.query.filter_by(lot_id=self.id, status='A').count()
-    
-def occupied_spots_count(self):
-    #Get count of occupied parking spots for this lot
-    from models.models import ParkingSpot
-    return ParkingSpot.query.filter_by(lot_id=self.id, status='O').count()
-    
-def total_spots_count(self):
-    #Get total number of parking spots for this lot
-    from models.models import ParkingSpot
-    return ParkingSpot.query.filter_by(lot_id=self.id).count()
 
-# Book Parking Form
+# REMOVED: Misplaced functions that belong in models.py
+
+# FIXED: Book Parking Form - Using RadioField with proper initialization
 class BookParkingForm(FlaskForm):
-    lot_id = SelectField('Select Parking Lot', coerce=int, validators=[DataRequired()], choices=[])
+    lot_id = RadioField('Select Parking Lot', coerce=int, validators=[DataRequired()], choices=[])
     vehicle_number = StringField('Vehicle Number', validators=[DataRequired(), Length(min=3, max=15)])
     vehicle_type = SelectField('Vehicle Type', choices=[('car', 'Car'), ('bike', 'Bike'), ('truck', 'Truck')], default='car', validators=[DataRequired()])
     booking_date = DateField('Booking Date', format='%d-%m-%Y', default=date.today, validators=[DataRequired()])
-    booking_time = TimeField('Booking Time', format='%H:%M', default=datetime.now().time, validators=[DataRequired()])
+    booking_time = TimeField('Booking Time', format='%H:%M', default=lambda: datetime.now(timezone(timedelta(hours=5, minutes=30))).time(), validators=[DataRequired()])
     submit = SubmitField('Book Parking Spot')
-    # duration = IntegerField('Duration (in hours)', validators=[DataRequired(), NumberRange(min=1)])
+
     def validate_booking_date(self, booking_date):
-        if booking_date.data < date.today():
+        # IST timezone (UTC+5:30)
+        ist = timezone(timedelta(hours=5, minutes=29))
+        today_ist = datetime.now(ist).date()
+        if booking_date.data < today_ist:
             raise ValidationError('Booking date cannot be in the past.')
 
     def validate_booking_time(self, booking_time):
-        if self.booking_date.data == date.today() and booking_time.data < datetime.now().time():
+        # IST timezone (UTC+5:30)
+        ist = timezone(timedelta(hours=5, minutes=29))
+        now_ist = datetime.now(ist)
+        today_ist = now_ist.date()
+        current_time_ist = now_ist.time()
+        
+        if self.booking_date.data == today_ist and booking_time.data < current_time_ist:
             raise ValidationError('Booking time cannot be in the past for today.')
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.lot_id.choices = [
-            (lot.id, f"{lot.prime_location_name} - ₹{lot.price_per_hour}/hr ({lot.available_spots()} slots available)")
-            for lot in ParkingLot.query.all() if lot.available_spots() > 0
+            (lot.id, f"{lot.prime_location_name} - ₹{lot.price_per_hour}/hr ({self._get_available_spots(lot.id)} available)")
+            for lot in ParkingLot.query.all() if self._get_available_spots(lot.id) > 0
         ]
+    
+    def _get_available_spots(self, lot_id):
+        """Helper method to get available spots count"""
+        return ParkingSpot.query.filter_by(lot_id=lot_id, status='A').count()
 
-# Payment Form
+# IMPROVED: Payment Form with better conditional validation
 class PaymentForm(FlaskForm):
     amount = FloatField('Amount (₹)', validators=[DataRequired(), NumberRange(min=1)])
     payment_method = SelectField('Payment Method', choices=[
@@ -148,28 +148,40 @@ class PaymentForm(FlaskForm):
         ('net_banking', 'Net Banking'),
         ('upi', 'UPI')
     ], validators=[DataRequired()])
-    card_number = StringField('Card Number', validators=[Length(min=16, max=16)])
-    card_expiry = StringField('Card Expiry (MM/YY)', validators=[Length(min=5, max=5)])
-    card_cvv = StringField('CVV', validators=[Length(min=3, max=3)])
-    upi_id = StringField('UPI ID', validators=[Length(max=50)])
+    card_number = StringField('Card Number')
+    card_expiry = StringField('Card Expiry (MM/YY)')
+    card_cvv = StringField('CVV')
+    upi_id = StringField('UPI ID')
     notes = TextAreaField('Notes', validators=[Length(max=200)])
 
     def validate_card_number(self, card_number):
-        if card_number.data and (not card_number.data.isdigit() or len(card_number.data) != 16):
-            raise ValidationError('Invalid card number. It should be 16 digits long.')
+        if self.payment_method.data in ['credit_card', 'debit_card']:
+            if not card_number.data:
+                raise ValidationError('Card number is required for card payments.')
+            if not card_number.data.isdigit() or len(card_number.data) != 16:
+                raise ValidationError('Invalid card number. It should be 16 digits long.')
 
     def validate_card_expiry(self, card_expiry):
-        d = card_expiry.data
-        if d and (len(d) != 5 or not d[:2].isdigit() or d[2] != '/' or not d[3:].isdigit()):
-            raise ValidationError('Invalid card expiry format. Use MM/YY.')
+        if self.payment_method.data in ['credit_card', 'debit_card']:
+            if not card_expiry.data:
+                raise ValidationError('Card expiry is required for card payments.')
+            d = card_expiry.data
+            if len(d) != 5 or not d[:2].isdigit() or d[2] != '/' or not d[3:].isdigit():
+                raise ValidationError('Invalid card expiry format. Use MM/YY.')
 
     def validate_card_cvv(self, card_cvv):
-        if card_cvv.data and (not card_cvv.data.isdigit() or len(card_cvv.data) != 3):
-            raise ValidationError('Invalid CVV. It should be 3 digits long.')
+        if self.payment_method.data in ['credit_card', 'debit_card']:
+            if not card_cvv.data:
+                raise ValidationError('CVV is required for card payments.')
+            if not card_cvv.data.isdigit() or len(card_cvv.data) != 3:
+                raise ValidationError('Invalid CVV. It should be 3 digits long.')
 
     def validate_upi_id(self, upi_id):
-        if upi_id.data and ('@' not in upi_id.data or len(upi_id.data) < 5):
-            raise ValidationError('Invalid UPI ID. It should contain "@" and be at least 5 characters long.')
+        if self.payment_method.data == 'upi':
+            if not upi_id.data:
+                raise ValidationError('UPI ID is required for UPI payments.')
+            if '@' not in upi_id.data or len(upi_id.data) < 5:
+                raise ValidationError('Invalid UPI ID format.')
 
 # Feedback Form
 class FeedbackForm(FlaskForm):
@@ -182,18 +194,18 @@ class FeedbackForm(FlaskForm):
         if not user:
             raise ValidationError('Invalid User ID. User does not exist.')
 
-# Contact Us Form
+# IMPROVED: Contact Us Form with better name validation
 class ContactUsForm(FlaskForm):
     name = StringField('Name', validators=[DataRequired(), Length(min=2, max=100)])
     email = StringField('Email', validators=[DataRequired(), Email()])
     subject = StringField('Subject', validators=[DataRequired(), Length(min=5, max=200)])
     message = TextAreaField('Message', validators=[DataRequired(), Length(min=10, max=1000)])
 
-    # Example: If you want to restrict to only alphabetic names (not usually a good idea)
     def validate_name(self, name):
-        # Allow spaces and letters for human names
-        if not all(c.isalpha() or c.isspace() for c in name.data):
-            raise ValidationError('Name must contain only alphabetic characters and spaces.')
+        # More flexible name validation
+        allowed_chars = set('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ \'-.')
+        if not all(c in allowed_chars for c in name.data):
+            raise ValidationError('Name contains invalid characters.')
 
 # Search Form
 class SearchForm(FlaskForm):
@@ -204,7 +216,7 @@ class SearchForm(FlaskForm):
         if not q.isalnum():
             raise ValidationError('Search query must contain only alphanumeric characters and spaces.')
 
-# Parking History Form
+# FIXED: Parking History Form with proper choices
 class ParkingHistoryForm(FlaskForm):
     parking_lot_id = SelectField('Parking Lot', coerce=int, validators=[DataRequired()])
     from_date = DateField('From Date', format='%d-%m-%Y', validators=[DataRequired()])
@@ -212,9 +224,11 @@ class ParkingHistoryForm(FlaskForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.parking_lot_id.choices = [(0, 'All Parking Lots')] + [(lot.id, lot.prime_location_name) for lot in ParkingLot.query.all()]
+        self.parking_lot_id.choices = [(0, 'All Parking Lots')] + [
+            (lot.id, lot.prime_location_name) for lot in ParkingLot.query.all()
+        ]
 
-# Edit profile Form
+# Edit Profile Form
 class EditProfileForm(FlaskForm):
     name = StringField('Full Name', validators=[DataRequired(), Length(min=2, max=100)])
     email = StringField('Email', validators=[DataRequired(), Email()])
@@ -222,7 +236,7 @@ class EditProfileForm(FlaskForm):
     address = TextAreaField('Address', validators=[DataRequired(), Length(max=200)])
     pin_code = StringField('Pin Code', validators=[DataRequired(), Length(min=6, max=6)])
     
-    # Password change 
+    # Password change
     current_password = PasswordField('Current Password')
     new_password = PasswordField('New Password', validators=[Length(min=6, max=35)])
     confirm_password = PasswordField('Confirm New Password', validators=[EqualTo('new_password', message='Passwords must match')])

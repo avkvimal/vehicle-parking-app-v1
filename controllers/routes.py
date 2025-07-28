@@ -1,6 +1,6 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session
 from werkzeug.security import check_password_hash, generate_password_hash
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import uuid
 
 from controllers.extensions import db  # Import db from extensions, not from app
@@ -311,32 +311,30 @@ def user_dashboard():
 
     stats = get_user_dashboard_stats(user.id)
     recent_reservations = Reservation.query.filter_by(user_id=user.id).order_by(Reservation.parking_timestamp.desc()).limit(5).all()
-    active_reservations = Reservation.query.filter_by(user_id=user.id, leaving_timestamp=None).first()
+    active_reservations = Reservation.query.filter_by(user_id=user.id, leaving_timestamp=None).all()
 
     return render_template('user_dashboard.html', user=user, stats=stats, recent_reservations=recent_reservations, active_reservations=active_reservations, format_duration=format_duration)
 
+ist = timezone(timedelta(hours=5, minutes=29))
 @main.route('/user/booking', methods=['GET', 'POST'])
 @login_required
 def book_parking():
     """Book a parking spot"""
     user = User.query.get(session['user_id'])
     
-    # Check if user exists first
     if not user:
         flash('User not found. Please log in again.', 'danger')
         session.clear()
         return redirect(url_for('main.login'))
     
-    # Now safe to call is_admin()
     if user.is_admin():
         return redirect(url_for('main.admin_dashboard'))
     
-    # Check if user has an active reservation
-    active_reservation = Reservation.query.filter_by(user_id=user.id, leaving_timestamp=None).first()
-
+    active_reservations = Reservation.query.filter_by(user_id=user.id, leaving_timestamp=None).all()
+    
     # Form Creation
     form = BookParkingForm()
-
+    
     # Get available lots and set up form choices
     available_lots = []
     lot_choices = []
@@ -347,48 +345,56 @@ def book_parking():
         if available_count > 0:
             lot.available_spots_count = available_count
             available_lots.append(lot)
-            # Create choice tuple for form
             choice_label = f"{lot.prime_location_name} - {available_count} spots (₹{lot.price_per_hour}/hr)"
             lot_choices.append((lot.id, choice_label))
     
-    # Create form and set choices
-    #form = BookParkingForm()
-    form.lot_id.choices = lot_choices 
+    # Set form choices
+    form.lot_id.choices = lot_choices
+    
+    # ADD DEBUG CODE
+    if request.method == 'POST':
+        print(f"Form data: {request.form}")
+        print(f"Form validation: {form.validate_on_submit()}")
+        print(f"Form errors: {form.errors}")
     
     if form.validate_on_submit():
-        # Allocate a parking spot
+        # Rest of your booking logic remains the same...
         spot = allocate_parking_spot(form.lot_id.data)
         if not spot:
             flash('No available parking spots in the selected lot.', 'danger')
             return redirect(url_for('main.book_parking'))
         
-        # Generate Unique Booking ID
         booking_id = f"BK{datetime.now().strftime('%Y%m%d')}{uuid.uuid4().hex[:8].upper()}"
         vehicle_type_default = form.vehicle_type.data if hasattr(form, 'vehicle_type') else 'car'
         
         reservation = Reservation(
-        booking_id=booking_id,
-        user_id=user.id,
-        spot_id=spot.id,
-        vehicle_number=form.vehicle_number.data.upper(),
-        vehicle_type=vehicle_type_default,
-        booking_date=form.booking_date.data if hasattr(form, 'booking_date') else None,
-        booking_time=form.booking_time.data if hasattr(form, 'booking_time') else None,
-        parking_timestamp=datetime.now(timezone.utc),
-        parking_cost=None,
-        leaving_timestamp=None,
-        payment_status='pending',
-        payment_method=None
-    )
+            booking_id=booking_id,
+            user_id=user.id,
+            spot_id=spot.id,
+            vehicle_number=form.vehicle_number.data.upper(),
+            vehicle_type=vehicle_type_default,
+            booking_date=form.booking_date.data if hasattr(form, 'booking_date') else None,
+            booking_time=form.booking_time.data if hasattr(form, 'booking_time') else None,
+            parking_timestamp=datetime.now(ist),
+            parking_cost=None,
+            leaving_timestamp=None,
+            payment_status='pending',
+            payment_method=None
+        )
 
         db.session.add(reservation)
         db.session.commit()
 
-        # Use the variable in flash message
         flash(f'Parking spot {spot.spot_number} booked successfully for {vehicle_type_default}!', 'success')
         return redirect(url_for('main.user_dashboard'))
+    else:
+        # Show form errors as flash messages
+        if request.method == 'POST':
+            for field, errors in form.errors.items():
+                for error in errors:
+                    flash(f'{field}: {error}', 'danger')
 
-    return render_template('book_parking.html', user=user, form=form, active_reservation=active_reservation, lots=available_lots)
+    return render_template('book_parking.html', user=user, form=form, active_reservations=active_reservations, lots=available_lots)
 
 @main.route('/user/release/<int:reservation_id>')
 @login_required
@@ -426,8 +432,31 @@ def user_profile():
         flash('User not found. Please log in again.', 'danger')
         session.clear()
         return redirect(url_for('main.login'))
+    
     all_reservations = Reservation.query.filter_by(user_id=user.id).order_by(Reservation.parking_timestamp.desc()).all()
-    return render_template('user_profile.html', user=user, reservations=all_reservations, format_duration=format_duration)
+    
+    # Calculate statistics in Python (much cleaner)
+    completed_reservations = [r for r in all_reservations if r.leaving_timestamp]
+    total_spent = sum(r.parking_cost or 0 for r in completed_reservations)
+    
+    # Calculate average session duration
+    if completed_reservations:
+        total_duration_seconds = sum(r.get_duration().total_seconds() for r in completed_reservations)
+        avg_duration_hours = round(total_duration_seconds / len(completed_reservations) / 3600, 1)
+    else:
+        avg_duration_hours = 0
+    
+    profile_stats = {
+        'total_spent': total_spent,
+        'avg_duration_hours': avg_duration_hours,
+        'completed_count': len(completed_reservations)
+    }
+    
+    return render_template('user_profile.html', 
+                         user=user, 
+                         reservations=all_reservations, 
+                         format_duration=format_duration,
+                         profile_stats=profile_stats)
 
 
 @main.route('/user/profile/edit', methods=['GET', 'POST'])

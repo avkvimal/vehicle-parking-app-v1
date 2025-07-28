@@ -10,31 +10,45 @@
     </a>
 </div>
 
-{% if active_reservation %}
-<div class="alert alert-warning">
-    <h5><i class="fas fa-info-circle"></i> Active Reservation</h5>
-    <p class="mb-0">You already have an active parking reservation. Please release your current spot before booking a new one.</p>
-    <hr>
-    <div class="d-flex justify-content-between align-items-center">
-        <div>
-            <strong>Spot:</strong> {{ active_reservation.spot.spot_number }} 
-            at {{ active_reservation.spot.lot.prime_location_name }}
+<!-- Show Active Reservations (if any) -->
+{% if active_reservations %}
+<div class="alert alert-info">
+    <h5><i class="fas fa-info-circle"></i> Your Active Reservations ({{ active_reservations|length }})</h5>
+    <p class="mb-3">You have {{ active_reservations|length }} active parking reservation(s). You can book additional spots or release existing ones.</p>
+    
+    <div class="row">
+        {% for reservation in active_reservations %}
+        <div class="col-md-6 mb-2">
+            <div class="card border-warning">
+                <div class="card-body py-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>Spot:</strong> {{ reservation.parking_spot.spot_number }} 
+                            <br>
+                            <small class="text-muted">{{ reservation.parking_spot.parking_lot.prime_location_name }}</small>
+                            <br>
+                            <small class="text-success">Vehicle: {{ reservation.vehicle_number }}</small>
+                        </div>
+                        <a href="{{ url_for('main.release_parking', reservation_id=reservation.id) }}" 
+                           class="btn btn-warning btn-sm"
+                           onclick="return confirm('Are you sure you want to release parking spot {{ reservation.parking_spot.spot_number }}?')">
+                            <i class="fas fa-sign-out-alt"></i> Release
+                        </a>
+                    </div>
+                </div>
+            </div>
         </div>
-        <a href="{{ url_for('main.release_parking', reservation_id=active_reservation.id) }}" 
-           class="btn btn-warning btn-sm"
-           onclick="return confirm('Are you sure you want to release this parking spot?')">
-            <i class="fas fa-sign-out-alt"></i> Release Spot
-        </a>
+        {% endfor %}
     </div>
 </div>
-{% else %}
+{% endif %}
 
 <!-- Booking Form -->
 <div class="row">
     <div class="col-lg-8 mb-4">
         <div class="card">
             <div class="card-header">
-                <h5 class="mb-0"><i class="fas fa-car"></i> Select Parking Location</h5>
+                <h5 class="mb-0"><i class="fas fa-car"></i> Book Another Parking Spot</h5>
             </div>
             <div class="card-body">
                 <form method="POST" action="{{ url_for('main.book_parking') }}">
@@ -72,7 +86,7 @@
                                 {% endfor %}
                             </div>
                         {% else %}
-                            <div class="alert alert-info">
+                            <div class="alert alert-warning">
                                 <i class="fas fa-info-circle"></i> No parking lots with available spots at the moment.
                             </div>
                         {% endif %}
@@ -128,6 +142,16 @@
                 </div>
                 
                 <div class="mb-3">
+                    <small class="text-muted d-block mb-1">Multiple Bookings:</small>
+                    <ul class="small">
+                        <li>You can book multiple parking spots</li>
+                        <li>Each booking is independent</li>
+                        <li>Release spots when not needed</li>
+                        <li>Pay separately for each booking</li>
+                    </ul>
+                </div>
+                
+                <div class="mb-3">
                     <small class="text-muted d-block mb-1">Pricing:</small>
                     <ul class="small">
                         <li>Pay only for actual usage</li>
@@ -138,14 +162,12 @@
                 
                 <div class="alert alert-info small">
                     <i class="fas fa-lightbulb"></i> 
-                    <strong>Tip:</strong> Choose locations closer to your destination for convenience.
+                    <strong>Tip:</strong> You can book parking spots at multiple locations for convenience.
                 </div>
             </div>
         </div>
     </div>
 </div>
-
-{% endif %}
 
 <script>
 // Add click handler for parking lot cards

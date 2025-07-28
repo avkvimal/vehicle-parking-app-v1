@@ -9,23 +9,23 @@
         <p class="text-muted mb-0">Manage your parking sessions and view your activity</p>
     </div>
     <div>
-        {% if not active_reservation %}
-            <a href="{{ url_for('main.book_parking') }}" class="btn btn-success btn-lg">
-                <i class="fas fa-plus"></i> Book Parking
-            </a>
-        {% endif %}
+        <a href="{{ url_for('main.book_parking') }}" class="btn btn-success btn-lg">
+            <i class="fas fa-plus"></i> Book Parking
+        </a>
     </div>
 </div>
 
-<!-- Active Reservation Card -->
-{% if active_reservation %}
+<!-- Active Reservations Card -->
+{% if active_reservations %}
 <div class="row mb-4">
     <div class="col-12">
-        <div class="card border-success">
+        <h4><i class="fas fa-car text-success"></i> Active Parking Sessions ({{ active_reservations|length }})</h4>
+        {% for reservation in active_reservations %}
+        <div class="card border-success mb-3">
             <div class="card-header bg-success text-white">
-                <h5 class="mb-0">
-                    <i class="fas fa-car"></i> Current Parking Session
-                </h5>
+                <h6 class="mb-0">
+                    <i class="fas fa-car"></i> Parking Session #{{ loop.index }}
+                </h6>
             </div>
             <div class="card-body">
                 <div class="row align-items-center">
@@ -34,19 +34,19 @@
                             <div class="col-md-4">
                                 <div class="mb-2">
                                     <small class="text-muted d-block">Parking Spot</small>
-                                    <strong class="h5">{{ active_reservation.spot.spot_number }}</strong>
+                                    <strong class="h5">{{ reservation.parking_spot.spot_number }}</strong>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="mb-2">
                                     <small class="text-muted d-block">Location</small>
-                                    <strong>{{ active_reservation.spot.parking_lot.prime_location_name }}</strong>
+                                    <strong>{{ reservation.parking_spot.parking_lot.prime_location_name }}</strong>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="mb-2">
                                     <small class="text-muted d-block">Vehicle</small>
-                                    <strong>{{ active_reservation.vehicle_number }}</strong>
+                                    <strong>{{ reservation.vehicle_number }}</strong>
                                 </div>
                             </div>
                         </div>
@@ -54,33 +54,34 @@
                             <div class="col-md-4">
                                 <div class="mb-2">
                                     <small class="text-muted d-block">Duration</small>
-                                    <strong class="text-warning">{{ format_duration(active_reservation.get_duration()) }}</strong>
+                                    <strong class="text-warning">{{ format_duration(reservation.get_duration()) }}</strong>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="mb-2">
                                     <small class="text-muted d-block">Started</small>
-                                    <strong>{{ active_reservation.parking_timestamp.strftime('%I:%M %p') }}</strong>
+                                    <strong>{{ reservation.parking_timestamp.strftime('%I:%M %p') }}</strong>
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <div class="mb-2">
                                     <small class="text-muted d-block">Rate</small>
-                                    <strong>₹{{ active_reservation.spot.parking_lot.price_per_hour }}/hr</strong>
+                                    <strong>₹{{ reservation.parking_spot.parking_lot.price_per_hour }}/hr</strong>
                                 </div>
                             </div>
                         </div>
                     </div>
                     <div class="col-md-4 text-end">
-                        <a href="{{ url_for('main.release_parking', reservation_id=active_reservation.id) }}" 
+                        <a href="{{ url_for('main.release_parking', reservation_id=reservation.id) }}" 
                            class="btn btn-warning btn-lg"
-                           onclick="return confirm('Are you sure you want to release this parking spot?')">
-                            <i class="fas fa-sign-out-alt"></i> Release Parking
+                           onclick="return confirm('Are you sure you want to release parking spot {{ reservation.parking_spot.spot_number }}?')">
+                            <i class="fas fa-sign-out-alt"></i> Release
                         </a>
                     </div>
                 </div>
             </div>
         </div>
+        {% endfor %}
     </div>
 </div>
 {% endif %}
@@ -165,12 +166,12 @@
                                 {% for reservation in recent_reservations %}
                                 <tr>
                                     <td>
-                                        <strong>{{ reservation.spot.parking_lot.prime_location_name }}</strong>
+                                        <strong>{{ reservation.parking_spot.parking_lot.prime_location_name }}</strong>
                                         <br>
                                         <small class="text-muted">{{ reservation.parking_timestamp.strftime('%b %d, %Y') }}</small>
                                     </td>
                                     <td>
-                                        <span class="badge bg-secondary">{{ reservation.spot.spot_number }}</span>
+                                        <span class="badge bg-secondary">{{ reservation.parking_spot.spot_number }}</span>
                                     </td>
                                     <td>{{ reservation.vehicle_number }}</td>
                                     <td>
@@ -223,19 +224,15 @@
             </div>
             <div class="card-body">
                 <div class="d-grid gap-2">
-                    {% if not active_reservation %}
-                        <a href="{{ url_for('main.book_parking') }}" class="btn btn-success">
-                            <i class="fas fa-plus"></i> Book New Parking
-                        </a>
-                    {% endif %}
+                    <a href="{{ url_for('main.book_parking') }}" class="btn btn-success">
+                        <i class="fas fa-plus"></i> Book New Parking
+                    </a>
                     <a href="{{ url_for('main.user_profile') }}" class="btn btn-outline-primary">
                         <i class="fas fa-user"></i> View Profile
                     </a>
-                    {% if active_reservation %}
-                        <a href="{{ url_for('main.release_parking', reservation_id=active_reservation.id) }}" 
-                           class="btn btn-outline-warning"
-                           onclick="return confirm('Are you sure you want to release this parking spot?')">
-                            <i class="fas fa-sign-out-alt"></i> Release Current Spot
+                    {% if active_reservations %}
+                        <a href="{{ url_for('main.user_profile') }}" class="btn btn-outline-warning">
+                            <i class="fas fa-sign-out-alt"></i> Manage Active Spots ({{ active_reservations|length }})
                         </a>
                     {% endif %}
                 </div>
