@@ -95,8 +95,8 @@ def create_sample_parking_lots():
                 'address': 'GST Road, Meenambakkam, Chennai',
                 'pin_code': '600027',
                 'price_per_hour': 120.0,
-                'maximum_number_of_spots': 600,
-                'floors': 4,
+                'maximum_number_of_spots': 40,
+                'floors': 3,
                 'latitude': 12.9941,
                 'longitude': 80.1709
             },
@@ -106,7 +106,7 @@ def create_sample_parking_lots():
                 'address': 'Kannappar Thidal, Park Town, Chennai',
                 'pin_code': '600003',
                 'price_per_hour': 60.0,
-                'maximum_number_of_spots': 350,
+                'maximum_number_of_spots': 10,
                 'floors': 2,
                 'latitude': 13.0827,
                 'longitude': 80.2757
@@ -117,8 +117,8 @@ def create_sample_parking_lots():
                 'address': 'Koyambedu, Chennai',
                 'pin_code': '600107',
                 'price_per_hour': 40.0,
-                'maximum_number_of_spots': 200,
-                'floors': 3,
+                'maximum_number_of_spots': 17,
+                'floors': 1,
                 'latitude': 13.0701,
                 'longitude': 80.2105
             },
@@ -128,7 +128,7 @@ def create_sample_parking_lots():
                 'address': 'No. 2, Club House Road, Royapettah, Chennai',
                 'pin_code': '600014',
                 'price_per_hour': 70.0,
-                'maximum_number_of_spots': 500,
+                'maximum_number_of_spots': 50,
                 'floors': 5,
                 'latitude': 13.0602,
                 'longitude': 80.2648
@@ -139,7 +139,7 @@ def create_sample_parking_lots():
                 'address': '4, Rajiv Gandhi Salai, Taramani, Chennai',
                 'pin_code': '600113',
                 'price_per_hour': 80.0,
-                'maximum_number_of_spots': 420,
+                'maximum_number_of_spots': 68,
                 'floors': 4,
                 'latitude': 12.9846,
                 'longitude': 80.2486
@@ -150,7 +150,7 @@ def create_sample_parking_lots():
                 'address': '142, Velachery Main Road, Velachery, Chennai',
                 'pin_code': '600042',
                 'price_per_hour': 70.0,
-                'maximum_number_of_spots': 600,
+                'maximum_number_of_spots': 49,
                 'floors': 6,
                 'latitude': 12.9890,
                 'longitude': 80.2189

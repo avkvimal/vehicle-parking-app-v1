@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Summary Statistics - Thānundi{% endblock %}
+
+{% block content %}
+
+<h2 class="mb-3 text-center" style="color: #ff9800;">Summary shows statistical Charts</h2>
+
+<div class="row mb-4">
+    <div class="col-md-5 mb-4">
+        <div class="card">
+            <div class="card-header text-center">Revenue from each parking lot</div>
+            <div class="card-body">
+                <canvas id="revenueDonut"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-7 mb-4">
+        <div class="card">
+            <div class="card-header text-center">Summary on available and occupied parking lots</div>
+            <div class="card-body">
+                <canvas id="lotsBarChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Data passed from Flask
+const revenuePerLot = {{ per_lot_stats|tojson }};
+const availablePerLot = {{ available_per_lot|tojson }};
+const occupiedPerLot = {{ occupied_per_lot|tojson }};
+
+// Revenue Donut Chart
+const revenueLabels = revenuePerLot.map(lot => lot.name);
+const revenueData = revenuePerLot.map(lot => lot.revenue);
+
+new Chart(document.getElementById('revenueDonut'), {
+    type: 'doughnut',
+    data: {
+        labels: revenueLabels,
+        datasets: [{
+            data: revenueData,
+            backgroundColor: ['#26a69a','#ffd54f','#64b5f6','#ba68c8','#ff8a65','#e57373'],
+        }]
+    },
+    options: {
+        plugins: {legend: {position: 'bottom'}}
+    }
+});
+
+// Available and Occupied Bar Chart
+const lotLabels = availablePerLot.map(lot => lot.name);
+const availableData = availablePerLot.map(lot => lot.available);
+const occupiedData = occupiedPerLot.map(lot => lot.occupied);
+
+new Chart(document.getElementById('lotsBarChart'), {
+    type: 'bar',
+    data: {
+        labels: lotLabels,
+        datasets: [
+            {
+                label: 'Available',
+                data: availableData,
+                backgroundColor: '#81c784'
+            },
+            {
+                label: 'Occupied',
+                data: occupiedData,
+                backgroundColor: '#ffb74d'
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        plugins: {legend: {position: 'bottom'}},
+        scales: {
+            y: {beginAtZero: true}
+        }
+    }
+});
+
+</script>
+{% endblock %}

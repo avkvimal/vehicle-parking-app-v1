@@ -1,4 +1,5 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session
+from flask_login import login_required, current_user
 from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime, timezone, timedelta
 import uuid
@@ -281,12 +282,16 @@ def delete_lot(lot_id):
     flash('Parking lot deleted successfully!', 'success')
     return redirect(url_for('main.manage_lots'))
 
-@main.route('/admin/spots')
-@admin_required
+@main.route('/parking-spots')
+@login_required
 def parking_spots():
-    """Render parking spots management page"""
+    lots = ParkingLot.query.options(db.joinedload(ParkingLot.parking_spots)).all()
     spots = ParkingSpot.query.all()
-    return render_template('parking_spots.html', spots=spots)
+    
+    return render_template('parking_spots.html', 
+                         lots=lots, 
+                         spots=spots, 
+                         format_duration=format_duration)
 
 @main.route('/admin/users')
 @admin_required
@@ -470,8 +475,8 @@ def edit_profile():
         session.clear()
         return redirect(url_for('main.login'))
     
-    if user.is_admin():
-        return redirect(url_for('main.admin_dashboard'))
+    """if user.is_admin():
+        return redirect(url_for('main.admin_dashboard'))"""
     
     form = EditProfileForm(original_email=user.email, original_mobile=user.mobile, obj=user)
     
@@ -553,6 +558,243 @@ def delete_profile():
         db.session.rollback()
         flash('Error deleting profile. Please try again or contact support.', 'danger')
         return redirect(url_for('main.user_profile'))
+    
+@main.route('/admin/summary')
+@login_required
+def summary():
+    user = User.query.get(session['user_id'])
+    if not user.role == "admin": 
+        return render_template("user_dashboard.html", user=user, error="You do not have permission to view this page.")
+
+    # Build per_lot_stats as previously discussed, INCLUDING REVENUE
+    per_lot_stats = []
+    available_per_lot = []
+    occupied_per_lot = [] 
+    
+    for lot in ParkingLot.query.all():
+        # Revenue calculation
+        total_revenue = db.session.query(db.func.sum(Reservation.parking_cost)) \
+            .join(ParkingSpot, Reservation.spot_id == ParkingSpot.id) \
+            .filter(ParkingSpot.lot_id == lot.id).scalar() or 0
+
+        per_lot_stats.append({
+            'name': lot.prime_location_name,
+            'revenue': total_revenue
+        })
+        
+        # Available spots calculation
+        available_spots = ParkingSpot.query.filter_by(lot_id=lot.id, status='A').count()
+        available_per_lot.append({
+            'name': lot.prime_location_name,
+            'available': available_spots
+        })
+
+        occupied_spots = ParkingSpot.query.filter_by(lot_id=lot.id, status='O').count()
+        occupied_per_lot.append({
+            'name': lot.prime_location_name,
+            'occupied': occupied_spots
+        })
+
+    return render_template("summary.html", 
+                         per_lot_stats=per_lot_stats,
+                         available_per_lot=available_per_lot,
+                         occupied_per_lot=occupied_per_lot)
+
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session, jsonify
+from flask_login import login_required, current_user
+from models.models import User, ParkingLot, ParkingSpot, Reservation
+from controllers.extensions import db
+
+@main.route('/api/parking-spot/<int:spot_id>', methods=['GET'])
+@login_required
+def get_parking_spot(spot_id):
+    """Get parking spot details"""
+    if not current_user.is_admin():
+        return jsonify({'error': 'Admin access required'}), 403
+    
+    try:
+        spot = ParkingSpot.query.get_or_404(spot_id)
+        
+        return jsonify({
+            'id': spot.id,
+            'spot_number': spot.spot_number,
+            'floor': spot.floor,
+            'status': spot.status,
+            'vehicle_type': spot.vehicle_type,
+            'lot_id': spot.lot_id,
+            'lot_name': spot.parking_lot.prime_location_name
+        })
+        
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@main.route('/api/parking-spot/<int:spot_id>', methods=['PUT'])
+@login_required
+def update_parking_spot(spot_id):
+    """Update parking spot"""
+    if not current_user.is_admin():
+        return jsonify({'error': 'Admin access required'}), 403
+    
+    try:
+        spot = ParkingSpot.query.get_or_404(spot_id)
+        data = request.get_json()
+        
+        # Validate spot number uniqueness within the lot
+        if data.get('spot_number') != spot.spot_number:
+            existing_spot = ParkingSpot.query.filter_by(
+                lot_id=spot.lot_id,
+                spot_number=data.get('spot_number')
+            ).first()
+            
+            if existing_spot:
+                return jsonify({'error': 'Spot number already exists in this lot'}), 400
+        
+        # Update spot details
+        spot.spot_number = data.get('spot_number', spot.spot_number)
+        spot.floor = data.get('floor', spot.floor)
+        spot.vehicle_type = data.get('vehicle_type', spot.vehicle_type)
+        spot.status = data.get('status', spot.status)
+        
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Parking spot updated successfully',
+            'spot': {
+                'id': spot.id,
+                'spot_number': spot.spot_number,
+                'floor': spot.floor,
+                'status': spot.status,
+                'vehicle_type': spot.vehicle_type
+            }
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
+
+@main.route('/api/parking-spot/<int:spot_id>', methods=['DELETE'])
+@login_required
+def delete_parking_spot(spot_id):
+    """Delete parking spot (only if available)"""
+    if not current_user.is_admin():
+        return jsonify({'error': 'Admin access required'}), 403
+    
+    try:
+        spot = ParkingSpot.query.get_or_404(spot_id)
+        
+        # Check if spot is available
+        if spot.status != 'A':
+            return jsonify({'error': 'Cannot delete occupied parking spot'}), 400
+        
+        # Check if there are any active reservations
+        active_reservations = Reservation.query.filter_by(
+            spot_id=spot.id, 
+            leaving_timestamp=None
+        ).count()
+        
+        if active_reservations > 0:
+            return jsonify({'error': 'Cannot delete spot with active reservations'}), 400
+        
+        # Delete the spot
+        db.session.delete(spot)
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Parking spot deleted successfully'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
+
+@main.route('/api/end-parking/<int:spot_id>', methods=['POST'])
+@login_required
+def end_parking_session(spot_id):
+    """End parking session for a spot"""
+    try:
+        spot = ParkingSpot.query.get_or_404(spot_id)
+        
+        # Find active reservation
+        reservation = Reservation.query.filter_by(
+            spot_id=spot.id,
+            leaving_timestamp=None
+        ).first()
+        
+        if not reservation:
+            return jsonify({'error': 'No active reservation found'}), 400
+        
+        # End the reservation
+        from datetime import datetime, timezone
+        reservation.leaving_timestamp = datetime.now(timezone.utc)
+        reservation.parking_cost = reservation.calculate_cost()
+        
+        # Update spot status
+        spot.status = 'A'
+        
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Parking session ended successfully'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': str(e)}), 500
+    
+@main.route('/admin/delete-spot/<int:spot_id>', methods=['DELETE'])
+@login_required
+@admin_required  # Your admin decorator
+def delete_spot(spot_id):
+    try:
+        spot = ParkingSpot.query.get_or_404(spot_id)
+        
+        # Check if spot is currently occupied
+        if spot.status == 'O':
+            # End any active reservations first
+            active_reservation = spot.get_current_reservation()
+            if active_reservation:
+                active_reservation.end_time = datetime.utcnow()
+                active_reservation.status = 'completed'
+        
+        # Delete the spot
+        db.session.delete(spot)
+        db.session.commit()
+        
+        return jsonify({'success': True, 'message': 'Parking spot deleted successfully'})
+    
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+@main.route('/admin/end-parking/<int:spot_id>', methods=['POST'])
+@login_required
+@admin_required
+def admin_end_parking(spot_id):
+    try:
+        spot = ParkingSpot.query.get_or_404(spot_id)
+        
+        if spot.status != 'O':
+            return jsonify({'success': False, 'message': 'Spot is not currently occupied'}), 400
+        
+        # End the current reservation
+        active_reservation = spot.get_current_reservation()
+        if active_reservation:
+            active_reservation.end_time = datetime.utcnow()
+            active_reservation.status = 'completed'
+            spot.status = 'A'  # Set to available
+            
+            db.session.commit()
+            return jsonify({'success': True, 'message': 'Parking session ended successfully'})
+        else:
+            return jsonify({'success': False, 'message': 'No active reservation found'}), 400
+    
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+
 
 
 # Error handling

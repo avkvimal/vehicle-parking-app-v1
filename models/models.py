@@ -53,6 +53,13 @@ class ParkingLot(db.Model):
 
     # Relationships with parking spots
     parking_spots = db.relationship("ParkingSpot", backref="parking_lot", lazy=True, cascade='all, delete-orphan')
+    reservations = db.relationship(
+        'Reservation',
+        secondary='parking_spot',
+        primaryjoin='ParkingLot.id == ParkingSpot.lot_id',
+        secondaryjoin='ParkingSpot.id == Reservation.spot_id',
+        viewonly=True
+    )
 
     def __repr__(self):
         return f'<ParkingLot {self.prime_location_name}>'
@@ -96,6 +103,8 @@ class ParkingSpot(db.Model):
 
     # Relationships with reservations
     reservations = db.relationship('Reservation', backref='parking_spot', lazy=True)
+    reservations = db.relationship('Reservation', backref='parking_spot', 
+                                 cascade='all, delete-orphan')
     
     def __repr__(self):
         return f'<ParkingSpot {self.spot_number} - {self.status}>'
@@ -110,6 +119,19 @@ class ParkingSpot(db.Model):
             spot_id=self.id,
             leaving_timestamp=None
         ).first()
+    def delete_with_cleanup(self):
+        """Delete spot with proper cleanup of related data"""
+        # End any active reservations
+        active_reservations = Reservation.query.filter_by(
+            parking_spot_id=self.id,
+            status='active'
+        ).all()
+        
+        for reservation in active_reservations:
+            reservation.end_time = datetime.utcnow()
+            reservation.status = 'completed'
+        
+        db.session.delete(self)
 
 # Reservation Model (FIXED - Removed duplicate end_time assignment and fixed method reference)
 class Reservation(db.Model):
