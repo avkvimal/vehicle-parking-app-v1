@@ -150,7 +150,7 @@
             </div>
             <div class="card-body">
                 {% if recent_reservations %}
-                    <div class="table-responsive">
+                    <div class="table-responsive bg-dark">
                         <table class="table table-hover">
                             <thead>
                                 <tr>
@@ -164,7 +164,7 @@
                             </thead>
                             <tbody>
                                 {% for reservation in recent_reservations %}
-                                <tr>
+                                <tr {% if reservation.status == 'cancelled' %}class="table-warning"{% endif %}>
                                     <td>
                                         <strong>{{ reservation.parking_spot.parking_lot.prime_location_name }}</strong>
                                         <br>
@@ -175,24 +175,50 @@
                                     </td>
                                     <td>{{ reservation.vehicle_number }}</td>
                                     <td>
-                                        {% if reservation.is_active() %}
+                                        {% if reservation.status == 'cancelled' %}
+                                            <span class="text-warning">
+                                                <i class="fas fa-exclamation-triangle me-1"></i>
+                                                Cancelled (Too Short)
+                                            </span>
+                                        {% elif reservation.is_active() %}
                                             <span class="text-warning">{{ format_duration(reservation.get_duration()) }}</span>
                                         {% else %}
-                                            {{ format_duration(reservation.get_duration()) }}
+                                            {% set duration = reservation.get_duration() %}
+                                            {% if duration and duration.total_seconds() < 90 %}
+                                                <span class="text-muted">
+                                                    <i class="fas fa-clock me-1"></i>
+                                                    {{ format_duration(duration) }} 
+                                                    <small>(Cancelled)</small>
+                                                </span>
+                                            {% else %}
+                                                {{ format_duration(duration) }}
+                                            {% endif %}
                                         {% endif %}
                                     </td>
                                     <td>
-                                        {% if reservation.parking_cost %}
+                                        {% if reservation.status == 'cancelled' %}
+                                            <span class="text-muted">
+                                                <i class="fas fa-ban me-1"></i>No Charge
+                                            </span>
+                                        {% elif reservation.parking_cost %}
                                             ₹{{ "%.2f"|format(reservation.parking_cost) }}
                                         {% else %}
                                             <span class="text-muted">-</span>
                                         {% endif %}
                                     </td>
                                     <td>
-                                        {% if reservation.is_active() %}
-                                            <span class="badge bg-success">Active</span>
+                                        {% if reservation.parking_cost == '-' or reservation.parking_cost == 'N/A' or reservation.parking_cost == 0 %}
+                                            <span class="badge bg-warning">
+                                                <i class="fas fa-times me-1"></i>Cancelled
+                                            </span>
+                                        {% elif reservation.is_active() %}
+                                            <span class="badge bg-success">
+                                                <i class="fas fa-play me-1"></i>Active
+                                            </span>
                                         {% else %}
-                                            <span class="badge bg-info">Completed</span>
+                                            <span class="badge bg-info">
+                                                <i class="fas fa-check me-1"></i>Completed
+                                            </span>
                                         {% endif %}
                                     </td>
                                 </tr>

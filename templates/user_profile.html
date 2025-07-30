@@ -27,7 +27,7 @@
                 
                 <hr>
                 
-                    <div class="table-responsive">
+                    <div class="table-responsive bg-dark">
                         <table class="table table-borderless">
                             <tr>
                                 <td class="fw-bold" style="width: 40%;">Name:</td>
@@ -76,7 +76,7 @@
             </div>
             <div class="card-body">
                 {% if reservations %}
-                    <div class="table-responsive">
+                    <div class="table-responsive bg-dark">
                         <table class="table table-hover">
                             <thead>
                                 <tr>
@@ -91,7 +91,7 @@
                             </thead>
                             <tbody>
                                 {% for reservation in reservations %}
-                                <tr class="{{ 'table-success' if reservation.is_active() else '' }}">
+                                <tr class="{{ 'table-success' if reservation.is_active() else ('table-warning' if reservation.status == 'cancelled' else '') }}">
                                     <td>
                                         <span class="badge bg-info">{{ reservation.parking_spot.spot_number }}</span>
                                     </td>
@@ -106,26 +106,49 @@
                                         {% if reservation.leaving_timestamp %}
                                             <br>
                                             <strong>Out:</strong> {{ reservation.leaving_timestamp.strftime('%m/%d/%Y %H:%M') }}
+                                        {% elif reservation.status == 'cancelled' %}
+                                            <br>
+                                            <strong class="text-warning">
+                                                <i class="fas fa-exclamation-triangle me-1"></i>Auto-cancelled
+                                            </strong>
                                         {% endif %}
                                     </td>
-                                    <td>{{ format_duration(reservation.get_duration()) }}</td>
                                     <td>
-                                        {% if reservation.parking_cost %}
+                                        {% if reservation.status == 'cancelled' %}
+                                            <span class="text-warning">
+                                                <i class="fas fa-ban me-1"></i>
+                                                Cancelled (Too Short)
+                                            </span>
+                                        {% else %}
+                                            {{ format_duration(reservation.get_duration()) }}
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if reservation.status == 'cancelled' %}
+                                            <span class="text-muted">
+                                                <i class="fas fa-times me-1"></i>No Charge
+                                            </span>
+                                        {% elif reservation.parking_cost %}
                                             <strong>₹{{ "%.2f"|format(reservation.parking_cost) }}</strong>
                                         {% else %}
                                             <span class="text-muted">-</span>
                                         {% endif %}
                                     </td>
                                     <td>
-                                        {% if reservation.is_active() %}
+                                        {% if reservation.parking_cost == 'N/A' or '-' or 0%}
+                                            <span class="badge bg-warning" data-bs-toggle="tooltip" 
+                                                title="Automatically cancelled due to parking duration less than 90 seconds">
+                                                <i class="fas fa-times me-1"></i>Cancelled
+                                            </span>
+                                        {% elif reservation.is_active() %}
                                             <span class="badge bg-success">
                                                 <i class="fas fa-car"></i> Active
                                             </span>
                                             <br>
                                             <a href="{{ url_for('main.release_parking', reservation_id=reservation.id) }}" 
-                                               class="btn btn-warning btn-sm mt-1"
-                                               onclick="return confirm('Are you sure you want to release this parking spot?')">
-                                                Release
+                                            class="btn btn-warning btn-sm mt-1"
+                                            onclick="return confirm('Are you sure you want to release this parking spot?')">
+                                                <i class="fas fa-sign-out-alt me-1"></i>Release
                                             </a>
                                         {% else %}
                                             <span class="badge bg-secondary">
@@ -142,7 +165,7 @@
                     <!-- Summary Section -->
                     <div class="row mt-4">
                         <div class="col-md-6">
-                            <div class="card bg-light">
+                            <div class="card bg-dark text-white">
                                 <div class="card-body text-center">
                                     <h5>Total Spent</h5>
                                     <h3 class="text-primary">
@@ -152,7 +175,7 @@
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <div class="card bg-light">
+                            <div class="card bg-dark">
                                 <div class="card-body text-center">
                                     <h5>Average Session</h5>
                                     <h3 class="text-info">

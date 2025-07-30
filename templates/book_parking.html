@@ -1,206 +1,396 @@
 {% extends "base.html" %}
 
-{% block title %}Book Parking - Thānundi{% endblock %}
+{% block title %}Book Parking - Vehicle Parking App{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2><i class="fas fa-plus-circle text-primary"></i> Book a Parking Spot</h2>
-    <a href="{{ url_for('main.user_dashboard') }}" class="btn btn-outline-secondary">
-        <i class="fas fa-arrow-left"></i> Back to Dashboard
-    </a>
-</div>
-
-<!-- Show Active Reservations (if any) -->
-{% if active_reservations %}
-<div class="alert alert-info">
-    <h5><i class="fas fa-info-circle"></i> Your Active Reservations ({{ active_reservations|length }})</h5>
-    <p class="mb-3">You have {{ active_reservations|length }} active parking reservation(s). You can book additional spots or release existing ones.</p>
-    
+<div class="container py-4">
     <div class="row">
-        {% for reservation in active_reservations %}
-        <div class="col-md-6 mb-2">
-            <div class="card border-warning">
-                <div class="card-body py-2">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <strong>Spot:</strong> {{ reservation.parking_spot.spot_number }} 
-                            <br>
-                            <small class="text-muted">{{ reservation.parking_spot.parking_lot.prime_location_name }}</small>
-                            <br>
-                            <small class="text-success">Vehicle: {{ reservation.vehicle_number }}</small>
-                        </div>
-                        <a href="{{ url_for('main.release_parking', reservation_id=reservation.id) }}" 
-                           class="btn btn-warning btn-sm"
-                           onclick="return confirm('Are you sure you want to release parking spot {{ reservation.parking_spot.spot_number }}?')">
-                            <i class="fas fa-sign-out-alt"></i> Release
-                        </a>
-                    </div>
+        <div class="col-md-8 mx-auto">
+            <div class="card">
+                <div class="card-header">
+                    <h4><i class="fas fa-calendar-plus me-2"></i>Book Parking Spot</h4>
                 </div>
-            </div>
-        </div>
-        {% endfor %}
-    </div>
-</div>
-{% endif %}
-
-<!-- Booking Form -->
-<div class="row">
-    <div class="col-lg-8 mb-4">
-        <div class="card">
-            <div class="card-header">
-                <h5 class="mb-0"><i class="fas fa-car"></i> Book Another Parking Spot</h5>
-            </div>
-            <div class="card-body">
-                <form method="POST" action="{{ url_for('main.book_parking') }}">
-                    {{ form.hidden_tag() }}
-                    
-                    <!-- Available Parking Lots -->
-                    <div class="mb-4">
-                        <label class="form-label fw-bold">Available Parking Lots</label>
+                <div class="card-body">
+                    <form method="POST" id="bookingForm">
+                        {{ form.hidden_tag() }}
                         
-                        {% if form.lot_id.choices %}
-                            <div class="row g-3">
-                                {% for lot in lots %}
-                                <div class="col-md-6">
-                                    <div class="card parking-lot-card" data-lot-id="{{ lot.id }}">
-                                        <div class="card-body">
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="radio" 
-                                                       name="lot_id" value="{{ lot.id }}" id="lot_{{ lot.id }}">
-                                                <label class="form-check-label w-100" for="lot_{{ lot.id }}">
-                                                    <div class="d-flex justify-content-between align-items-start">
-                                                        <div>
-                                                            <h6 class="mb-1">{{ lot.prime_location_name }}</h6>
-                                                            <small class="text-muted">{{ lot.address }}</small>
-                                                        </div>
-                                                        <div class="text-end">
-                                                            <div class="badge bg-success">₹{{ lot.price_per_hour }}/hr</div>
-                                                            <small class="text-muted d-block">{{ lot.available_spots_count }} spots</small>
-                                                        </div>
-                                                    </div>
-                                                </label>
-                                            </div>
-                                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="{{ form.lot_id.id }}" class="form-label">
+                                    <i class="fas fa-building me-1"></i>Select Parking Lot*
+                                </label>
+                                {{ form.lot_id(class="form-select", id="lotSelect") }}
+                                {% if form.lot_id.errors %}
+                                    <div class="text-danger small">
+                                        {% for error in form.lot_id.errors %}{{ error }}{% endfor %}
                                     </div>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="{{ form.spot_id.id }}" class="form-label">
+                                    <i class="fas fa-square-parking me-1"></i>Select Parking Spot*
+                                </label>
+                                {{ form.spot_id(class="form-select", id="spotSelect", disabled=true) }}
+                                <div id="spotLoadingIndicator" class="d-none text-primary small mt-1">
+                                    <i class="fas fa-spinner fa-spin me-1"></i>Loading spots...
                                 </div>
-                                {% endfor %}
-                            </div>
-                        {% else %}
-                            <div class="alert alert-warning">
-                                <i class="fas fa-info-circle"></i> No parking lots with available spots at the moment.
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <!-- Vehicle Information -->
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                {{ form.vehicle_number.label(class="form-label fw-bold") }}
-                                {{ form.vehicle_number(class="form-control", placeholder="e.g., KA01AB1234") }}
-                                {% if form.vehicle_number.errors %}
-                                    <div class="invalid-feedback d-block">
-                                        {% for error in form.vehicle_number.errors %}
-                                            {{ error }}
-                                        {% endfor %}
+                                {% if form.spot_id.errors %}
+                                    <div class="text-danger small">
+                                        {% for error in form.spot_id.errors %}{{ error }}{% endfor %}
                                     </div>
                                 {% endif %}
                             </div>
                         </div>
-                    </div>
-
-                    <!-- Action Buttons -->
-                    <div class="d-flex gap-2">
-                        {% if form.lot_id.choices %}
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-car"></i> Book Parking Spot
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="{{ form.vehicle_number.id }}" class="form-label">
+                                    <i class="fas fa-car me-1"></i>Vehicle Number*
+                                </label>
+                                {{ form.vehicle_number(class="form-control", placeholder="Enter vehicle number") }}
+                                {% if form.vehicle_number.errors %}
+                                    <div class="text-danger small">
+                                        {% for error in form.vehicle_number.errors %}{{ error }}{% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="{{ form.vehicle_type.id }}" class="form-label">
+                                    <i class="fas fa-motorcycle me-1"></i>Vehicle Type*
+                                </label>
+                                {{ form.vehicle_type(class="form-select") }}
+                                {% if form.vehicle_type.errors %}
+                                    <div class="text-danger small">
+                                        {% for error in form.vehicle_type.errors %}{{ error }}{% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="{{ form.booking_date.id }}" class="form-label">
+                                    <i class="fas fa-calendar me-1"></i>Booking Date*
+                                </label>
+                                {{ form.booking_date(class="form-control", id="bookingDate") }}
+                                {% if form.booking_date.errors %}
+                                    <div class="text-danger small">
+                                        {% for error in form.booking_date.errors %}{{ error }}{% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label for="{{ form.booking_time.id }}" class="form-label">
+                                    <i class="fas fa-clock me-1"></i>Booking Time*
+                                </label>
+                                {{ form.booking_time(class="form-control", id="bookingTime") }}
+                                {% if form.booking_time.errors %}
+                                    <div class="text-danger small">
+                                        {% for error in form.booking_time.errors %}{{ error }}{% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <!-- Visual Spot Preview -->
+                        <div id="spotPreview" class="mb-3 d-none">
+                            <label class="form-label">
+                                <i class="fas fa-eye me-1"></i>Available Spots Preview
+                            </label>
+                            <div id="spotsGrid" class="d-flex flex-wrap gap-2">
+                                <!-- Spots will be loaded here -->
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <a href="{{ url_for('main.user_dashboard') }}" class="btn btn-outline-secondary me-md-2">
+                                <i class="fas fa-arrow-left me-1"></i>Back to Dashboard
+                            </a>
+                            <button type="submit" class="btn btn-primary" id="submitBtn" disabled>
+                                <i class="fas fa-check me-1"></i>Book Parking Spot
                             </button>
-                        {% endif %}
-                        <a href="{{ url_for('main.user_dashboard') }}" class="btn btn-outline-secondary">
-                            <i class="fas fa-times"></i> Cancel
-                        </a>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-lg-4">
-        <div class="card">
-            <div class="card-header">
-                <h6 class="mb-0"><i class="fas fa-info-circle"></i> Booking Information</h6>
-            </div>
-            <div class="card-body">
-                <div class="mb-3">
-                    <small class="text-muted d-block mb-1">How it works:</small>
-                    <ol class="small">
-                        <li>Select an available parking lot</li>
-                        <li>Enter your vehicle number</li>
-                        <li>System will automatically assign a spot</li>
-                        <li>Start parking immediately</li>
-                    </ol>
-                </div>
-                
-                <div class="mb-3">
-                    <small class="text-muted d-block mb-1">Multiple Bookings:</small>
-                    <ul class="small">
-                        <li>You can book multiple parking spots</li>
-                        <li>Each booking is independent</li>
-                        <li>Release spots when not needed</li>
-                        <li>Pay separately for each booking</li>
-                    </ul>
-                </div>
-                
-                <div class="mb-3">
-                    <small class="text-muted d-block mb-1">Pricing:</small>
-                    <ul class="small">
-                        <li>Pay only for actual usage</li>
-                        <li>Hourly rates vary by location</li>
-                        <li>Minimum 1 hour billing</li>
-                    </ul>
-                </div>
-                
-                <div class="alert alert-info small">
-                    <i class="fas fa-lightbulb"></i> 
-                    <strong>Tip:</strong> You can book parking spots at multiple locations for convenience.
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
     </div>
-</div>
-
-<script>
-// Add click handler for parking lot cards
-document.addEventListener('DOMContentLoaded', function() {
-    const cards = document.querySelectorAll('.parking-lot-card');
-    cards.forEach(card => {
-        card.addEventListener('click', function() {
-            const radio = this.querySelector('input[type="radio"]');
-            radio.checked = true;
-            
-            // Update visual selection
-            cards.forEach(c => c.classList.remove('border-primary'));
-            this.classList.add('border-primary');
-        });
-    });
     
-    // Add styling
-    const style = document.createElement('style');
-    style.textContent = `
-        .parking-lot-card {
-            cursor: pointer;
-            transition: all 0.2s ease;
-            border: 2px solid transparent;
+    <!-- Active Reservations -->
+    {% if active_reservations %}
+    <div class="row mt-4">
+        <div class="col-md-8 mx-auto">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-history me-2"></i>Your Active Reservations</h5>
+                </div>
+                <div class="card-body">
+                    {% for reservation in active_reservations %}
+                    <div class="alert alert-info">
+                        <strong>Spot:</strong> {{ reservation.parking_spot.spot_number }} 
+                        <strong>Vehicle:</strong> {{ reservation.vehicle_number }}
+                        <strong>Since:</strong> {{ reservation.parking_timestamp.strftime('%d/%m/%Y %H:%M') }}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block styles %}
+<style>
+.spot-option {
+    border: 2px solid #28a745;
+    background-color: #f8fff8;
+    padding: 10px;
+    text-align: center;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    min-width: 80px;
+}
+
+.spot-option:hover {
+    background-color: #e6ffe6;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.spot-option.selected {
+    border-color: #007bff;
+    background-color: #e3f2fd;
+}
+
+.spot-number {
+    font-weight: bold;
+    font-size: 1.1em;
+}
+
+#spotLoadingIndicator {
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.5; }
+    100% { opacity: 1; }
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const lotSelect = document.getElementById('lotSelect');
+    const spotSelect = document.getElementById('spotSelect');
+    const spotPreview = document.getElementById('spotPreview');
+    const spotsGrid = document.getElementById('spotsGrid');
+    const loadingIndicator = document.getElementById('spotLoadingIndicator');
+    const submitBtn = document.getElementById('submitBtn');
+    const bookingDate = document.getElementById('bookingDate');
+    const bookingTime = document.getElementById('bookingTime');
+    
+    let currentSpots = [];
+
+    // Set default date to today (HTML5 format: YYYY-MM-DD)
+    if (bookingDate && !bookingDate.value) {
+        const today = new Date().toISOString().split('T')[0];
+        bookingDate.value = today;
+    }
+    
+    // Set default time to current time (HTML5 format: HH:MM)
+    if (bookingTime && !bookingTime.value) {
+        const now = new Date();
+        const currentTime = now.toTimeString().slice(0, 5);
+        bookingTime.value = currentTime;
+    }
+
+    lotSelect.addEventListener('change', function() {
+        const lotId = this.value;
+        
+        if (!lotId || lotId == '0') {
+            resetSpotSelection();
+            return;
         }
-        .parking-lot-card:hover {
-            border-color: var(--bs-primary);
-            transform: translateY(-2px);
+        
+        loadAvailableSpots(lotId);
+    });
+
+    function loadAvailableSpots(lotId) {
+        showLoading(true);
+        spotSelect.disabled = true;
+        spotSelect.innerHTML = '<option value="0">Loading spots...</option>';
+        
+        fetch(`/api/get-available-spots/${lotId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    populateSpots(data.spots);
+                } else {
+                    showError('Error loading spots: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showError('Network error while loading spots');
+            })
+            .finally(() => {
+                showLoading(false);
+            });
+    }
+
+    function populateSpots(spots) {
+        currentSpots = spots;
+        
+        // Populate dropdown
+        spotSelect.innerHTML = '<option value="0">Select a parking spot...</option>';
+        spots.forEach(spot => {
+            const option = document.createElement('option');
+            option.value = spot.id;
+            option.textContent = spot.label;
+            spotSelect.appendChild(option);
+        });
+        
+        // Show visual preview
+        displaySpotsGrid(spots);
+        
+        spotSelect.disabled = false;
+        submitBtn.disabled = true;
+    }
+
+    function displaySpotsGrid(spots) {
+        spotsGrid.innerHTML = '';
+        
+        spots.forEach(spot => {
+            const spotDiv = document.createElement('div');
+            spotDiv.className = 'spot-option';
+            spotDiv.dataset.spotId = spot.id;
+            spotDiv.innerHTML = `
+                <div class="spot-number">${spot.spot_number}</div>
+                <small>Available</small>
+            `;
+            
+            spotDiv.addEventListener('click', function() {
+                selectSpotFromGrid(spot.id, this);
+            });
+            
+            spotsGrid.appendChild(spotDiv);
+        });
+        
+        spotPreview.classList.remove('d-none');
+    }
+
+    function selectSpotFromGrid(spotId, element) {
+        console.log('Selecting spot:', spotId);
+        
+        // Remove previous selection
+        document.querySelectorAll('.spot-option.selected').forEach(el => {
+            el.classList.remove('selected');
+        });
+        
+        // Add selection to clicked element
+        element.classList.add('selected');
+        
+        // Update dropdown value
+        spotSelect.value = spotId;
+        
+        // Trigger change event
+        spotSelect.dispatchEvent(new Event('change'));
+        
+        // Enable submit button
+        submitBtn.disabled = false;
+        
+        console.log('Spot select value set to:', spotSelect.value);
+    }
+
+    // Handle dropdown selection
+    spotSelect.addEventListener('change', function() {
+        const selectedSpotId = this.value;
+        console.log('Dropdown changed to:', selectedSpotId);
+        
+        // Remove previous selection from grid
+        document.querySelectorAll('.spot-option.selected').forEach(el => {
+            el.classList.remove('selected');
+        });
+        
+        // Highlight selected spot in grid
+        if (selectedSpotId && selectedSpotId !== '0') {
+            const gridSpot = document.querySelector(`[data-spot-id="${selectedSpotId}"]`);
+            if (gridSpot) {
+                gridSpot.classList.add('selected');
+            }
+            submitBtn.disabled = false;
+        } else {
+            submitBtn.disabled = true;
         }
-        .parking-lot-card.border-primary {
-            border-color: var(--bs-primary) !important;
+    });
+
+    // Form submission handler
+    document.getElementById('bookingForm').addEventListener('submit', function(e) {
+        console.log('Form submitting...');
+        console.log('lot_id value:', lotSelect.value);
+        console.log('spot_id value:', spotSelect.value);
+        
+        // Validation before submit
+        if (!lotSelect.value || lotSelect.value === '0') {
+            e.preventDefault();
+            alert('Please select a parking lot');
+            return false;
         }
-    `;
-    document.head.appendChild(style);
+        
+        if (!spotSelect.value || spotSelect.value === '0') {
+            e.preventDefault();
+            alert('Please select a parking spot');
+            return false;
+        }
+        
+        if (!bookingDate.value) {
+            e.preventDefault();
+            alert('Please select a booking date');
+            return false;
+        }
+        
+        if (!bookingTime.value) {
+            e.preventDefault();
+            alert('Please select a booking time');
+            return false;
+        }
+        
+        console.log('Form validation passed, submitting...');
+    });
+
+    function resetSpotSelection() {
+        spotSelect.innerHTML = '<option value="0">Select a lot first...</option>';
+        spotSelect.disabled = true;
+        spotPreview.classList.add('d-none');
+        spotsGrid.innerHTML = '';
+        submitBtn.disabled = true;
+        currentSpots = [];
+    }
+
+    function showLoading(show) {
+        loadingIndicator.classList.toggle('d-none', !show);
+    }
+
+    function showError(message) {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-danger alert-dismissible fade show';
+        alertDiv.innerHTML = `
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        document.querySelector('.card-body').prepend(alertDiv);
+        
+        setTimeout(() => {
+            alertDiv.remove();
+        }, 5000);
+    }
 });
 </script>
 {% endblock %}

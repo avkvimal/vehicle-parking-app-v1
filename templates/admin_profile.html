@@ -1,0 +1,438 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Profile & User Management{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-4 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-user-shield"></i> Admin Profile</h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-3">
+                    <div class="avatar-circle">
+                        <i class="fas fa-user-shield fa-3x text-warning"></i>
+                    </div>
+                    <h4 class="mt-3">{{ user.name }}</h4>
+                    <span class="badge bg-warning text-dark mb-3">
+                        <i class="fas fa-crown me-1"></i>Administrator
+                    </span>
+                    <div class="btn-group" role="group">
+                        <a href="{{ url_for('main.edit_profile') }}" class="btn btn-primary btn-sm">
+                            <i class="fas fa-edit"></i> Edit Profile
+                        </a>
+                        <a href="{{ url_for('main.admin_dashboard') }}" class="btn btn-success btn-sm">
+                            <i class="fas fa-tachometer-alt"></i> Dashboard
+                        </a>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <div class="table-responsive bg-dark">
+                    <table class="table table-borderless">
+                        <tr>
+                            <td class="fw-bold" style="width: 40%;">Name:</td>
+                            <td class="text-muted">{{ user.name }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Username:</td>
+                            <td class="text-muted">{{ user.username }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Email:</td>
+                            <td class="text-muted">{{ user.email }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Mobile:</td>
+                            <td class="text-muted">{{ user.mobile }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Address:</td>
+                            <td class="text-muted">{{ user.address }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Pin Code:</td>
+                            <td class="text-muted">{{ user.pin_code }}</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">Role:</td>
+                            <td><span class="badge bg-warning text-dark">{{ user.role.title() }}</span></td>
+                        </tr>
+                    </table>
+                </div>
+
+                <hr>
+
+                <div class="row text-center">
+                    <div class="col-4">
+                        <h5>{{ admin_stats.total_users }}</h5>
+                        <small class="text-muted">Total Users</small>
+                    </div>
+                    <div class="col-4">
+                        <h5>{{ admin_stats.total_lots }}</h5>
+                        <small class="text-muted">Parking Lots</small>
+                    </div>
+                    <div class="col-4">
+                        <h5>{{ admin_stats.total_reservations }}</h5>
+                        <small class="text-muted">Total Bookings</small>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <p class="mb-1"><strong>Admin Since:</strong></p>
+                <p class="text-muted">{{ user.created_at.strftime('%B %d, %Y') if user.created_at else 'Date not available' }}</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="fas fa-users"></i> Registered Users</h5>
+                <div class="btn-group">
+                    <button class="btn btn-outline-primary btn-sm" onclick="filterUsers('all')">
+                        All ({{ admin_stats.total_users }})
+                    </button>
+                    <button class="btn btn-outline-success btn-sm" onclick="filterUsers('user')">
+                        Users ({{ admin_stats.regular_users }})
+                    </button>
+                    <button class="btn btn-outline-warning btn-sm" onclick="filterUsers('admin')">
+                        Admins ({{ admin_stats.admin_users }})
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if users %}
+                    <!-- Search Bar -->
+                    <div class="mb-3">
+                        <input type="text" id="userSearch" class="form-control" 
+                               placeholder="Search users by name, username, email...">
+                    </div>
+
+                    <div class="table-responsive bg-dark">
+                        <table class="table table-hover" id="usersTable">
+                            <thead>
+                                <tr>
+                                    <th>User</th>
+                                    <th>Contact</th>
+                                    <th>Address</th>
+                                    <th>Role</th>
+                                    <th>Joined</th>
+                                    <th>Bookings</th>
+                                    <th>Change<br>Role</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for reg_user in users %}
+                                <tr class="user-row" 
+                                    data-role="{{ reg_user.role }}" 
+                                    data-name="{{ reg_user.name|lower }}" 
+                                    data-username="{{ reg_user.username|lower }}" 
+                                    data-email="{{ reg_user.email|lower }}">
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-small me-2">
+                                                {% if reg_user.role == 'admin' %}
+                                                    <i class="fas fa-user-shield text-warning"></i>
+                                                {% else %}
+                                                    <i class="fas fa-user text-info"></i>
+                                                {% endif %}
+                                            </div>
+                                            <div>
+                                                <strong>{{ reg_user.name }}</strong>
+                                                <br>
+                                                <small class="text-muted">@{{ reg_user.username }}</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div>
+                                            <i class="fas fa-envelope me-1"></i>{{ reg_user.email }}
+                                        </div>
+                                        <div>
+                                            <i class="fas fa-phone me-1"></i>{{ reg_user.mobile }}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <small>{{ reg_user.address }}</small>
+                                        <br>
+                                        <small class="text-muted">{{ reg_user.pin_code }}</small>
+                                    </td>
+                                    <td>
+                                        {% if reg_user.role == 'admin' %}
+                                            <span class="badge bg-warning text-dark">
+                                                <i class="fas fa-crown me-1"></i>Admin
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-info">
+                                                <i class="fas fa-user me-1"></i>User
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {{ reg_user.created_at.strftime('%m/%d/%Y') if reg_user.created_at else 'N/A' }}
+                                    </td>
+                                    <td>
+                                        {% set user_bookings = reg_user.reservations|length %}
+                                        {% set active_bookings = reg_user.reservations|selectattr('leaving_timestamp', 'none')|list|length %}
+                                        <span class="badge bg-secondary">{{ user_bookings }} total</span>
+                                        {% if active_bookings > 0 %}
+                                            <br><span class="badge bg-success">{{ active_bookings }} active</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            {% if reg_user.role != 'admin' or reg_user.id != user.id %}
+                                                <button class="btn btn-outline-warning btn-sm" 
+                                                        onclick="toggleUserRole({{ reg_user.id }}, '{{ reg_user.role }}')"
+                                                        data-bs-toggle="tooltip" title="Change Role">
+                                                    <i class="fas fa-user-cog"></i>
+                                                </button>
+                                                <button class="btn btn-outline-danger btn-sm" 
+                                                        onclick="deleteUser({{ reg_user.id }}, '{{ reg_user.username }}')"
+                                                        data-bs-toggle="tooltip" title="Delete User">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Summary Section -->
+                    <div class="row mt-4">
+                        <div class="col-md-3">
+                            <div class="card bg-primary text-white">
+                                <div class="card-body text-center">
+                                    <h5>Total Users</h5>
+                                    <h3>{{ admin_stats.total_users }}</h3>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-success text-white">
+                                <div class="card-body text-center">
+                                    <h5>Active Users</h5>
+                                    <h3>{{ admin_stats.active_users }}</h3>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-info text-white">
+                                <div class="card-body text-center">
+                                    <h5>Revenue</h5>
+                                    <h3>₹{{ "%.2f"|format(admin_stats.total_revenue) }}</h3>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card bg-warning text-dark">
+                                <div class="card-body text-center">
+                                    <h5>This Month</h5>
+                                    <h3>{{ admin_stats.monthly_bookings }}</h3>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                        <h4>No Users Found</h4>
+                        <p class="text-muted">No registered users in the system.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- User Details Modal -->
+<div class="modal fade" id="userDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-user me-2"></i>User Details
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="userDetailsContent">
+                <!-- User details will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.avatar-circle {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background-color: #f8f9fa;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+    border: 3px solid #dee2e6;
+}
+
+.avatar-small {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background-color: #f8f9fa;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #dee2e6;
+}
+
+.user-row {
+    transition: all 0.3s ease;
+}
+
+.user-row:hover {
+    background-color: rgba(0,123,255,0.1);
+}
+</style>
+
+<script>
+// Search functionality
+document.getElementById('userSearch').addEventListener('input', function() {
+    const searchTerm = this.value.toLowerCase();
+    const rows = document.querySelectorAll('.user-row');
+    
+    rows.forEach(row => {
+        const name = row.dataset.name;
+        const username = row.dataset.username;
+        const email = row.dataset.email;
+        
+        if (name.includes(searchTerm) || username.includes(searchTerm) || email.includes(searchTerm)) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+});
+
+// Filter functionality
+function filterUsers(role) {
+    const rows = document.querySelectorAll('.user-row');
+    const buttons = document.querySelectorAll('.btn-group .btn');
+    
+    // Update active button
+    buttons.forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+    
+    rows.forEach(row => {
+        if (role === 'all' || row.dataset.role === role) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+// View user details
+async function viewUserDetails(userId) {
+    try {
+        const response = await fetch(`/admin/user-details/${userId}`);
+        const userData = await response.json();
+        
+        if (userData.success) {
+            const content = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Personal Information</h6>
+                        <table class="table table-sm">
+                            <tr><td><strong>Name:</strong></td><td>${userData.user.name}</td></tr>
+                            <tr><td><strong>Username:</strong></td><td>${userData.user.username}</td></tr>
+                            <tr><td><strong>Email:</strong></td><td>${userData.user.email}</td></tr>
+                            <tr><td><strong>Mobile:</strong></td><td>${userData.user.mobile}</td></tr>
+                            <tr><td><strong>Address:</strong></td><td>${userData.user.address}</td></tr>
+                            <tr><td><strong>Pin Code:</strong></td><td>${userData.user.pin_code}</td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Statistics</h6>
+                        <table class="table table-sm">
+                            <tr><td><strong>Total Bookings:</strong></td><td>${userData.stats.total_bookings}</td></tr>
+                            <tr><td><strong>Active Bookings:</strong></td><td>${userData.stats.active_bookings}</td></tr>
+                            <tr><td><strong>Completed Bookings:</strong></td><td>${userData.stats.completed_bookings}</td></tr>
+                            <tr><td><strong>Total Spent:</strong></td><td>₹${userData.stats.total_spent}</td></tr>
+                            <tr><td><strong>Joined:</strong></td><td>${userData.user.created_at}</td></tr>
+                        </table>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('userDetailsContent').innerHTML = content;
+            new bootstrap.Modal(document.getElementById('userDetailsModal')).show();
+        }
+    } catch (error) {
+        alert('Error loading user details');
+    }
+}
+
+// Toggle user role
+async function toggleUserRole(userId, currentRole) {
+    const newRole = currentRole === 'admin' ? 'user' : 'admin';
+    
+    if (confirm(`Are you sure you want to change this user's role to ${newRole}?`)) {
+        try {
+            const response = await fetch(`/admin/toggle-user-role/${userId}`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({role: newRole})
+            });
+            
+            const result = await response.json();
+            if (result.success) {
+                location.reload();
+            } else {
+                alert(result.message);
+            }
+        } catch (error) {
+            alert('Error changing user role');
+        }
+    }
+}
+
+// Delete user
+async function deleteUser(userId, username) {
+    if (confirm(`Are you sure you want to delete user "${username}"? This action cannot be undone.`)) {
+        try {
+            const response = await fetch(`/admin/delete-user/${userId}`, {
+                method: 'DELETE',
+                headers: {'Content-Type': 'application/json'}
+            });
+            
+            const result = await response.json();
+            if (result.success) {
+                location.reload();
+            } else {
+                alert(result.message);
+            }
+        } catch (error) {
+            alert('Error deleting user');
+        }
+    }
+}
+
+// Initialize tooltips
+document.addEventListener('DOMContentLoaded', function() {
+    const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+    tooltipTriggerList.forEach(el => new bootstrap.Tooltip(el));
+});
+</script>
+{% endblock %}

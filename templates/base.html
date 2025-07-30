@@ -45,6 +45,9 @@
                                 <li class="nav-item">
                                     <a class="nav-link" href="{{ url_for('main.summary') }}">Summary</a>
                                 </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" href="{{ url_for('main.admin_profile') }}">User Management</a>
+                                </li>
                             {% else %}
                                 <li class="nav-item">
                                     <a class="nav-link" href="{{ url_for('main.user_dashboard') }}">Dashboard</a>
@@ -62,11 +65,11 @@
                                 <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
                                     <i class="fas fa-user"></i> {{ session.username }}
                                 </a>
-                                <ul class="dropdown-menu">
-                                    {% if session.role != 'admin' %}
-                                        <li>
-                                            <a class="dropdown-item" href="{{ url_for('main.user_profile') }}">Profile</a>
-                                        </li>
+                                <ul class="dropdown-menu bg-primary">
+                                    {% if session.role == 'admin' %}
+                                        <li><a class="dropdown-item" href="{{ url_for('main.admin_profile') }}">Profile</a></li>
+                                    {% else %}
+                                        <li><a class="dropdown-item" href="{{ url_for('main.user_profile') }}">Profile</a></li>
                                     {% endif %}
                                     <li><hr class="dropdown-divider"></li>
                                     <li><a class="dropdown-item" href="{{ url_for('main.logout') }}">Logout</a></li>

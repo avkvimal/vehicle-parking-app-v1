@@ -1,5 +1,6 @@
 # Import Modules
 from datetime import datetime, timezone, timedelta
+import math
 from controllers.extensions import db
 
 # User Model
@@ -128,7 +129,7 @@ class ParkingSpot(db.Model):
         ).all()
         
         for reservation in active_reservations:
-            reservation.end_time = datetime.utcnow()
+            reservation.end_time = datetime.now(timezone.utc)
             reservation.status = 'completed'
         
         db.session.delete(self)
@@ -157,16 +158,21 @@ class Reservation(db.Model):
     def __repr__(self):
         return f'<Reservation {self.id} by User {self.user_id}>'
     
+    
     def calculate_cost(self):
-        """Calculate parking cost based on duration and rate"""
+        """Calculate parking cost based on actual parking duration"""
         if not self.leaving_timestamp:
-            return None
-            
-        hours = (self.leaving_timestamp - self.parking_timestamp).total_seconds() / 3600
-        hours = max(1, int(hours) + (1 if hours % 1 > 0 else 0))
+            return 0  # No cost until parking is ended
         
-        # FIXED: Use correct relationship reference
-        return hours * self.parking_spot.parking_lot.price_per_hour
+        # Calculate duration from parking_timestamp to leaving_timestamp
+        duration = self.leaving_timestamp - self.parking_timestamp
+        if duration.total_seconds() < 90:
+            return 0
+        hours = max(0.5, math.ceil(duration.total_seconds() / 3600))
+        
+        # Get the hourly rate from the parking lot
+        hourly_rate = self.parking_spot.parking_lot.price_per_hour
+        return hours * hourly_rate
     
     def get_duration(self):
         """Get duration of parking with consistent timezone handling"""

@@ -417,37 +417,50 @@ function deleteSpotConfirm() {
 
 // Delete spot function
 async function deleteSpot(spotId) {
-    showLoading(true);
     try {
+        console.log('Attempting to delete spot:', spotId);
+        console.log('URL:', `/admin/delete-spot/${spotId}`);
+        
         const response = await fetch(`/admin/delete-spot/${spotId}`, {
             method: 'DELETE',
             headers: {
                 'Content-Type': 'application/json',
-                'X-CSRFToken': getCsrfToken()
             }
         });
         
-        if (response.ok) {
-            // Remove spot from UI
-            const spotCard = document.querySelector(`.spot-item[onclick*="${spotId}"]`);
-            if (spotCard) {
-                const lotCard = spotCard.closest('.lot-card');
-                const availableCount = lotCard.querySelector('.available-count');
-                availableCount.textContent = parseInt(availableCount.textContent) - 1;
-                
-                spotCard.remove();
+        console.log('Response status:', response.status);
+        console.log('Response URL:', response.url);
+        
+        const responseText = await response.text();
+        console.log('Raw response (first 500 chars):', responseText.substring(0, 500));
+        
+        // Try to identify what kind of response we got
+        if (responseText.startsWith('<')) {
+            console.error('Got HTML response instead of JSON!');
+            if (responseText.includes('404')) {
+                showError('Route not found - check if /admin/delete-spot route exists');
+            } else if (responseText.includes('500')) {
+                showError('Server error - check Flask console for error details');
+            } else if (responseText.includes('login') || responseText.includes('Login')) {
+                showError('Authentication required - please log in again');
+            } else {
+                showError('Unknown HTML response received');
             }
-            
-            bootstrap.Modal.getInstance(document.getElementById('spotDetailsModal')).hide();
-            showSuccess('Parking spot deleted successfully');
         } else {
-            const error = await response.json();
-            showError(error.message || 'Error deleting parking spot');
+            // Try to parse as JSON
+            const result = JSON.parse(responseText);
+            if (result.success) {
+                showSuccess(result.message);
+                // Remove from UI
+                location.reload(); // Temporary - reload page
+            } else {
+                showError(result.message);
+            }
         }
+        
     } catch (error) {
-        showError('Error deleting parking spot: ' + error.message);
-    } finally {
-        showLoading(false);
+        console.error('Error details:', error);
+        showError('Network error: ' + error.message);
     }
 }
 

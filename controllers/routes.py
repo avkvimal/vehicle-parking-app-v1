@@ -24,25 +24,57 @@ def login_required(f):
     decorated_function.__name__ = f.__name__
     return decorated_function
 
-# Decorator for admin access
 def admin_required(f):
     """Decorator to require admin access"""
     def decorated_function(*args, **kwargs):
+        # Debug session data
+        print(f"Session data in admin_required: {dict(session)}")
+        print(f"User ID in session: {session.get('user_id')}")
+        
         if 'user_id' not in session:
+            print("No user_id in session")
+            
+            # Handle AJAX requests differently
+            if request.headers.get('Content-Type') == 'application/json' or request.is_json:
+                return jsonify({
+                    'success': False, 
+                    'message': 'Authentication required. Please log in.'
+                }), 401
+            
             flash('Please log in to access this page.', 'warning')
             return redirect(url_for('main.login'))
         
         user = User.query.get(session['user_id'])
+        print(f"Found user: {user}")
         
         if not user:
-            flash('User not found. Please log in again.', 'danger')
+            print("User not found in database")
             session.clear()  # Clear invalid session
+            
+            if request.headers.get('Content-Type') == 'application/json' or request.is_json:
+                return jsonify({
+                    'success': False, 
+                    'message': 'User session invalid. Please log in again.'
+                }), 401
+            
+            flash('User not found. Please log in again.', 'danger')
             return redirect(url_for('main.login'))
         
         if not user.is_admin():
+            print(f"User {user.username} is not admin. Role: {user.role}")
+            
+            if request.headers.get('Content-Type') == 'application/json' or request.is_json:
+                return jsonify({
+                    'success': False, 
+                    'message': 'Admin access required.'
+                }), 403
+            
             flash('Admin access required.', 'danger')
             return redirect(url_for('main.user_dashboard'))
+        
+        print(f"Admin access granted for user: {user.username}")
         return f(*args, **kwargs)
+    
     decorated_function.__name__ = f.__name__
     return decorated_function
 
@@ -75,7 +107,11 @@ def login():
             session['user_id'] = user.id
             session['username'] = user.username
             session['role'] = user.role
-
+            session.permanent = True  
+            
+            print(f"User logged in: {user.username}, Role: {user.role}")
+            print(f"Session data: {dict(session)}")
+            
             flash(f'Welcome back, {user.name}!', 'success')
 
             if user.is_admin():
@@ -321,6 +357,7 @@ def user_dashboard():
     return render_template('user_dashboard.html', user=user, stats=stats, recent_reservations=recent_reservations, active_reservations=active_reservations, format_duration=format_duration)
 
 ist = timezone(timedelta(hours=5, minutes=29))
+
 @main.route('/user/booking', methods=['GET', 'POST'])
 @login_required
 def book_parking():
@@ -342,7 +379,7 @@ def book_parking():
     
     # Get available lots and set up form choices
     available_lots = []
-    lot_choices = []
+    lot_choices = [(0, 'Select a parking lot...')]  # Add default option
     
     lots = ParkingLot.query.all()
     for lot in lots:
@@ -355,51 +392,139 @@ def book_parking():
     
     # Set form choices
     form.lot_id.choices = lot_choices
+    form.spot_id.choices = [(0, 'Select a lot first...')]
     
-    # ADD DEBUG CODE
+    # CRITICAL FIX: Populate spot choices BEFORE validation if POST request
     if request.method == 'POST':
-        print(f"Form data: {request.form}")
+        selected_lot_id = request.form.get('lot_id')
+        if selected_lot_id and selected_lot_id != '0':
+            try:
+                selected_lot_id = int(selected_lot_id)
+                available_spots = ParkingSpot.query.filter_by(lot_id=selected_lot_id, status='A').all()
+                spot_choices = [(0, 'Select a parking spot...')]
+                for spot in available_spots:
+                    spot_choices.append((spot.id, f"Spot {spot.spot_number}"))
+                form.spot_id.choices = spot_choices
+                print(f"Populated spot choices: {form.spot_id.choices}")  # Debug
+            except (ValueError, TypeError):
+                print("Error parsing lot_id")  # Debug
+        
+        print(f"Raw form data: {request.form}")
+        print(f"lot_id value: '{request.form.get('lot_id')}'")
+        print(f"spot_id value: '{request.form.get('spot_id')}'")
+        print(f"Spot choices before validation: {form.spot_id.choices}")
         print(f"Form validation: {form.validate_on_submit()}")
         print(f"Form errors: {form.errors}")
+        print(f"Form lot_id data: {form.lot_id.data}")
+        print(f"Form spot_id data: {form.spot_id.data}")
     
     if form.validate_on_submit():
-        # Rest of your booking logic remains the same...
-        spot = allocate_parking_spot(form.lot_id.data)
-        if not spot:
-            flash('No available parking spots in the selected lot.', 'danger')
+        # Add debug prints
+        print(f"Form validated successfully!")
+        print(f"Selected lot_id: {form.lot_id.data}")
+        print(f"Selected spot_id: {form.spot_id.data}")
+        
+        # Check for valid selections
+        if not form.lot_id.data or form.lot_id.data == 0:
+            flash('Please select a parking lot.', 'danger')
             return redirect(url_for('main.book_parking'))
         
+        if not form.spot_id.data or form.spot_id.data == 0:
+            flash('Please select a parking spot.', 'danger')
+            return redirect(url_for('main.book_parking'))
+        
+        # Get the selected spot
+        selected_spot = ParkingSpot.query.get(form.spot_id.data)
+        
+        if not selected_spot:
+            flash('Selected parking spot not found.', 'danger')
+            return redirect(url_for('main.book_parking'))
+        
+        # Check if spot is still available
+        if selected_spot.status != 'A':
+            flash('Selected parking spot is no longer available. Please choose another spot.', 'warning')
+            return redirect(url_for('main.book_parking'))
+        
+        # Mark spot as occupied
+        selected_spot.status = 'O'
+        
         booking_id = f"BK{datetime.now().strftime('%Y%m%d')}{uuid.uuid4().hex[:8].upper()}"
-        vehicle_type_default = form.vehicle_type.data if hasattr(form, 'vehicle_type') else 'car'
+        vehicle_type_default = form.vehicle_type.data
+
+        booking_datetime = datetime.combine(
+            form.booking_date.data,
+            form.booking_time.data
+        )
+        
+        # Convert to IST timezone
+        booking_datetime_ist = booking_datetime.replace(tzinfo=ist)
+        
+        # Determine the actual parking start time
+        current_time_ist = datetime.now(ist)
+        
+        # If booking is for future, use booking time; if for now/past, use current time
+        if booking_datetime_ist > current_time_ist:
+            parking_start_time = booking_datetime_ist
+            print(f"Future booking: Parking will start at {parking_start_time}")
+        else:
+            parking_start_time = current_time_ist
+            print(f"Immediate booking: Parking starts now at {parking_start_time}")
         
         reservation = Reservation(
             booking_id=booking_id,
             user_id=user.id,
-            spot_id=spot.id,
+            spot_id=selected_spot.id,
             vehicle_number=form.vehicle_number.data.upper(),
             vehicle_type=vehicle_type_default,
-            booking_date=form.booking_date.data if hasattr(form, 'booking_date') else None,
-            booking_time=form.booking_time.data if hasattr(form, 'booking_time') else None,
-            parking_timestamp=datetime.now(ist),
+            booking_date=form.booking_date.data,
+            booking_time=form.booking_time.data,
+            parking_timestamp=parking_start_time,
             parking_cost=None,
             leaving_timestamp=None,
             payment_status='pending',
             payment_method=None
         )
 
-        db.session.add(reservation)
-        db.session.commit()
-
-        flash(f'Parking spot {spot.spot_number} booked successfully for {vehicle_type_default}!', 'success')
-        return redirect(url_for('main.user_dashboard'))
+        try:
+            db.session.add(reservation)
+            db.session.commit()
+            flash(f'Parking spot {selected_spot.spot_number} booked successfully for {vehicle_type_default}!', 'success')
+            return redirect(url_for('main.user_dashboard'))
+        except Exception as e:
+            db.session.rollback()
+            flash('Error occurred while booking. Please try again.', 'danger')
+            return redirect(url_for('main.book_parking'))
     else:
         # Show form errors as flash messages
         if request.method == 'POST':
-            for field, errors in form.errors.items():
+            print("Form validation failed!")
+            for field_name, errors in form.errors.items():
                 for error in errors:
-                    flash(f'{field}: {error}', 'danger')
+                    print(f"Field {field_name}: {error}")
+                    flash(f'{field_name.replace("_", " ").title()}: {error}', 'danger')
 
     return render_template('book_parking.html', user=user, form=form, active_reservations=active_reservations, lots=available_lots)
+
+# Add new route for AJAX spot loading
+@main.route('/api/get-available-spots/<int:lot_id>')
+@login_required
+def get_available_spots(lot_id):
+    """Get available spots for a specific lot via AJAX"""
+    try:
+        available_spots = ParkingSpot.query.filter_by(lot_id=lot_id, status='A').all()
+        spots_data = []
+        
+        for spot in available_spots:
+            spots_data.append({
+                'id': spot.id,
+                'spot_number': spot.spot_number,
+                'label': f"Spot {spot.spot_number}"
+            })
+        
+        return jsonify({'success': True, 'spots': spots_data})
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+
 
 @main.route('/user/release/<int:reservation_id>')
 @login_required
@@ -475,9 +600,6 @@ def edit_profile():
         session.clear()
         return redirect(url_for('main.login'))
     
-    """if user.is_admin():
-        return redirect(url_for('main.admin_dashboard'))"""
-    
     form = EditProfileForm(original_email=user.email, original_mobile=user.mobile, obj=user)
     
     if form.validate_on_submit():
@@ -502,7 +624,11 @@ def edit_profile():
         try:
             db.session.commit()
             flash('Profile updated successfully!', 'success')
-            return redirect(url_for('main.user_profile'))
+            if user.is_admin():
+                return redirect(url_for('main.admin_profile'))
+            else:
+                return redirect(url_for('main.user_profile'))
+                
         except Exception as e:
             db.session.rollback()
             flash('Error updating profile. Please try again.', 'danger')
@@ -513,7 +639,6 @@ def edit_profile():
     form.confirm_password.data = ''
     
     return render_template('edit_profile.html', form=form, user=user)
-
 
 @main.route('/user/profile/delete', methods=['POST'])
 @login_required
@@ -745,29 +870,47 @@ def end_parking_session(spot_id):
         return jsonify({'error': str(e)}), 500
     
 @main.route('/admin/delete-spot/<int:spot_id>', methods=['DELETE'])
-@login_required
-@admin_required  # Your admin decorator
+@admin_required
 def delete_spot(spot_id):
     try:
         spot = ParkingSpot.query.get_or_404(spot_id)
         
-        # Check if spot is currently occupied
+        # Check if spot is available (not occupied)
         if spot.status == 'O':
-            # End any active reservations first
-            active_reservation = spot.get_current_reservation()
-            if active_reservation:
-                active_reservation.end_time = datetime.utcnow()
-                active_reservation.status = 'completed'
+            return jsonify({
+                'success': False, 
+                'message': 'Cannot delete occupied parking spot'
+            }), 400
+        
+        # Check for any active reservations
+        active_reservations = Reservation.query.filter_by(
+            spot_id=spot.id, 
+            leaving_timestamp=None
+        ).count()
+        
+        if active_reservations > 0:
+            return jsonify({
+                'success': False, 
+                'message': 'Cannot delete spot with active reservations'
+            }), 400
         
         # Delete the spot
         db.session.delete(spot)
         db.session.commit()
         
-        return jsonify({'success': True, 'message': 'Parking spot deleted successfully'})
+        return jsonify({
+            'success': True, 
+            'message': 'Parking spot deleted successfully'
+        })
     
     except Exception as e:
         db.session.rollback()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        print(f"Error deleting spot {spot_id}: {str(e)}")
+        return jsonify({
+            'success': False, 
+            'message': 'An error occurred while deleting the parking spot'
+        }), 500
+
 
 @main.route('/admin/end-parking/<int:spot_id>', methods=['POST'])
 @login_required
@@ -796,15 +939,124 @@ def admin_end_parking(spot_id):
         return jsonify({'success': False, 'message': str(e)}), 500
 
 
+@main.route('/admin/profile')
+@admin_required
+def admin_profile():
+    """Admin profile page"""
+    user = User.query.get(session['user_id'])
+    
+    # Get all users except current admin
+    users = User.query.all()
+    
+    # Calculate admin statistics
+    admin_stats = {
+        'total_users': User.query.count(),
+        'regular_users': User.query.filter_by(role='user').count(),
+        'admin_users': User.query.filter_by(role='admin').count(),
+        'total_lots': ParkingLot.query.count(),
+        'total_reservations': Reservation.query.count(),
+        'active_users': User.query.join(Reservation).filter(Reservation.leaving_timestamp.is_(None)).distinct().count(),
+        'total_revenue': db.session.query(db.func.sum(Reservation.parking_cost)).filter(Reservation.parking_cost.isnot(None)).scalar() or 0,
+        'monthly_bookings': Reservation.query.filter(
+            Reservation.parking_timestamp >= datetime.now().replace(day=1)
+        ).count()
+    }
+    
+    return render_template('admin_profile.html', 
+                         user=user, 
+                         users=users, 
+                         admin_stats=admin_stats)
+
+@main.route('/admin/user-details/<int:user_id>')
+@login_required
+def get_user_details(user_id):
+    """Get user details for modal"""
+    try:
+        user = User.query.get_or_404(user_id)
+        reservations = user.reservations
+        
+        stats = {
+            'total_bookings': len(reservations),
+            'active_bookings': len([r for r in reservations if r.leaving_timestamp is None]),
+            'completed_bookings': len([r for r in reservations if r.leaving_timestamp is not None]),
+            'total_spent': sum(r.parking_cost or 0 for r in reservations)
+        }
+        
+        return jsonify({
+            'success': True,
+            'user': {
+                'name': user.name,
+                'username': user.username,
+                'email': user.email,
+                'mobile': user.mobile,
+                'address': user.address,
+                'pin_code': user.pin_code,
+                'created_at': user.created_at.strftime('%B %d, %Y') if user.created_at else 'N/A'
+            },
+            'stats': stats
+        })
+        
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+@main.route('/admin/toggle-user-role/<int:user_id>', methods=['POST'])
+@admin_required
+def toggle_user_role(user_id):
+    """Toggle user role between admin and user"""
+    try:
+        user = User.query.get_or_404(user_id)
+        data = request.get_json()
+        
+        user.role = data.get('role', 'user')
+        db.session.commit()
+        
+        return jsonify({'success': True, 'message': f'User role updated to {user.role}'})
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+
+@main.route('/admin/delete-user/<int:user_id>', methods=['DELETE'])
+@admin_required
+def delete_user(user_id):
+    """Delete a user account"""
+    try:
+        user = User.query.get_or_404(user_id)
+        
+        # Check if user has active reservations
+        active_reservations = Reservation.query.filter_by(user_id=user.id, leaving_timestamp=None).count()
+        if active_reservations > 0:
+            return jsonify({
+                'success': False, 
+                'message': 'Cannot delete user with active reservations'
+            }), 400
+        
+        # Delete user's reservations first
+        Reservation.query.filter_by(user_id=user.id).delete()
+        
+        # Delete user
+        db.session.delete(user)
+        db.session.commit()
+        
+        return jsonify({'success': True, 'message': 'User deleted successfully'})
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': str(e)}), 500
+
 
 # Error handling
 @main.errorhandler(404)
-def page_not_found(error):
-    """Handle 404 errors"""
-    return render_template('base.html', error='Page not found'), 404
+def not_found_error(error):
+    # Check if request expects JSON
+    if request.is_json or request.headers.get('Content-Type') == 'application/json':
+        return jsonify({'success': False, 'message': 'Resource not found'}), 404
+    return render_template('404.html'), 404
 
 @main.errorhandler(500)
 def internal_error(error):
-    """Handle 500 errors"""
     db.session.rollback()
-    return render_template('base.html', error_message='Internal server error'), 500
+    # Check if request expects JSON
+    if request.is_json or request.headers.get('Content-Type') == 'application/json':
+        return jsonify({'success': False, 'message': 'Internal server error'}), 500
+    return render_template('500.html'), 500

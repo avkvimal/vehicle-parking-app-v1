@@ -1,6 +1,6 @@
 from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, FloatField, IntegerField, TextAreaField, RadioField, SelectField, DateField, TimeField, SubmitField
-from wtforms.validators import DataRequired, Email, Length, NumberRange, ValidationError, EqualTo
+from wtforms.validators import DataRequired, Email, Length, NumberRange, ValidationError, EqualTo, Regexp
 from models.models import User, ParkingLot, ParkingSpot
 from datetime import datetime, date, timezone, timedelta
 
@@ -100,46 +100,117 @@ class ParkingLotForm(FlaskForm):
         if lot:
             raise ValidationError('Parking Lot ID already exists. Please choose a different one.')
 
-# REMOVED: Misplaced functions that belong in models.py
-
-# FIXED: Book Parking Form - Using RadioField with proper initialization
 class BookParkingForm(FlaskForm):
-    lot_id = RadioField('Select Parking Lot', coerce=int, validators=[DataRequired()], choices=[])
-    vehicle_number = StringField('Vehicle Number', validators=[DataRequired(), Length(min=3, max=15)])
-    vehicle_type = SelectField('Vehicle Type', choices=[('car', 'Car'), ('bike', 'Bike'), ('truck', 'Truck')], default='car', validators=[DataRequired()])
-    booking_date = DateField('Booking Date', format='%d-%m-%Y', default=date.today, validators=[DataRequired()])
-    booking_time = TimeField('Booking Time', format='%H:%M', default=lambda: datetime.now(timezone(timedelta(hours=5, minutes=30))).time(), validators=[DataRequired()])
+    lot_id = SelectField(
+        'Select Parking Lot',
+        validators=[DataRequired(message="Please select a parking lot")],
+        coerce=int
+    )
+    spot_id = SelectField(
+        'Select Parking Spot',
+        validators=[DataRequired(message="Please select a specific parking spot")],
+        coerce=int
+    )
+    vehicle_number = StringField(
+        'Vehicle Number',
+        validators=[
+            DataRequired(message="Vehicle number is required"),
+            Length(min=4, max=15, message="Vehicle number must be between 4-15 characters"),
+            Regexp('^[A-Za-z0-9]+$', message="Vehicle number can only contain letters and numbers")
+        ]
+    )
+    vehicle_type = SelectField( 'Vehicle Type', choices=[('car', 'Car'), ('bike', 'Bike'), ('truck', 'Truck')],default='car', validators=[DataRequired()])
+    booking_date = DateField('Booking Date', format='%Y-%m-%d', validators=[DataRequired(message="Please select a booking date")], render_kw={'type': 'date'})
+    booking_time = TimeField('Booking Time', format='%H:%M', default=lambda: datetime.now(timezone(timedelta(hours=5, minutes=31))).time(), validators=[DataRequired()])
     submit = SubmitField('Book Parking Spot')
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.lot_id.choices = [(0, 'Select a parking lot...')]
+        self.spot_id.choices = [(0, 'Select a lot first...')]
+    
+    def populate_lot_choices(self):
+        """Populate lot choices with available spots"""
+        try:
+            lot_choices = [(0, 'Select a parking lot...')]
+            lots = ParkingLot.query.all()
+            for lot in lots:
+                available_count = self._get_available_spots(lot.id)
+                if available_count > 0:
+                    choice_label = f"{lot.prime_location_name} - ₹{lot.price_per_hour}/hr ({available_count} available)"
+                    lot_choices.append((lot.id, choice_label))
+            self.lot_id.choices = lot_choices
+        except RuntimeError:
+            # Handle case when there's no application context
+            self.lot_id.choices = [(0, 'Select a parking lot...')]
+
+    def populate_spot_choices(self, lot_id):
+        """Populate spot choices for a specific lot"""
+        try:
+            if not lot_id or lot_id == 0:
+                self.spot_id.choices = [(0, 'Select a lot first...')]
+                return
+            
+            spot_choices = [(0, 'Select a parking spot...')]
+            available_spots = ParkingSpot.query.filter_by(lot_id=lot_id, status='A').all()
+            for spot in available_spots:
+                spot_choices.append((spot.id, f"Spot {spot.spot_number}"))
+            self.spot_id.choices = spot_choices
+        except RuntimeError:
+            # Handle case when there's no application context
+            self.spot_id.choices = [(0, 'Select a parking spot...')]
+
     def validate_booking_date(self, booking_date):
-        # IST timezone (UTC+5:30)
+        """Ensure booking date is not in the past"""
         ist = timezone(timedelta(hours=5, minutes=29))
         today_ist = datetime.now(ist).date()
         if booking_date.data < today_ist:
             raise ValidationError('Booking date cannot be in the past.')
 
     def validate_booking_time(self, booking_time):
-        # IST timezone (UTC+5:30)
         ist = timezone(timedelta(hours=5, minutes=29))
         now_ist = datetime.now(ist)
         today_ist = now_ist.date()
         current_time_ist = now_ist.time()
-        
+
         if self.booking_date.data == today_ist and booking_time.data < current_time_ist:
             raise ValidationError('Booking time cannot be in the past for today.')
 
-    def __init__(self, *args, **kwargs):
+    
+    def validate_lot_id(self, field):
+        if not field.data or field.data == 0:
+            raise ValidationError('Please select a parking lot')
+
+    def validate_spot_id(self, field):
+        if not field.data or field.data == 0:
+            raise ValidationError('Please select a parking spot')
+        try:
+            # Additional validation to ensure spot exists and is available
+            spot = ParkingSpot.query.get(field.data)
+            if not spot:
+                raise ValidationError('Selected parking spot does not exist')
+            if spot.status != 'A':
+                raise ValidationError('Selected parking spot is no longer available')
+        except RuntimeError:
+            pass
+        
+    
+    """def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.lot_id.choices = [
             (lot.id, f"{lot.prime_location_name} - ₹{lot.price_per_hour}/hr ({self._get_available_spots(lot.id)} available)")
             for lot in ParkingLot.query.all() if self._get_available_spots(lot.id) > 0
-        ]
+        ]"""
     
     def _get_available_spots(self, lot_id):
         """Helper method to get available spots count"""
-        return ParkingSpot.query.filter_by(lot_id=lot_id, status='A').count()
+        try:
+            return ParkingSpot.query.filter_by(lot_id=lot_id, status='A').count()
+        except RuntimeError:
+            # Handle case when there's no application context
+            return 0
 
-# IMPROVED: Payment Form with better conditional validation
+# Payment Form with better conditional validation
 class PaymentForm(FlaskForm):
     amount = FloatField('Amount (₹)', validators=[DataRequired(), NumberRange(min=1)])
     payment_method = SelectField('Payment Method', choices=[
